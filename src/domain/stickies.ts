@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
-import type { Db, Queryable } from "../db/client.js";
-import { activity, settings, sourceRefs, stickies } from "../db/schema.js";
+import type { Queryable } from "../db/client.js";
+import { activity, settings, sourceRefs, stickies, type SourceType } from "../db/schema.js";
 import {
   DEFAULT_THRESHOLD,
   clampIntoQuadrant,
@@ -25,17 +25,24 @@ import type {
 } from "../shared/api.js";
 import { reindexSticky, removeFromIndex, toMatchQuery } from "./search.js";
 import { DomainError } from "./errors.js";
-import { defaultSourceTitle, detectSource, urlSourceKey } from "./sources.js";
+import { defaultSourceTitle, detectSource, sourceKeyFor } from "./sources.js";
 
 export { DomainError };
+
+/** Who made a change: the user directly, or an accepted proposal. */
+export interface ChangeMeta {
+  origin: "manual" | "proposal";
+  proposalId?: number;
+}
+const MANUAL: ChangeMeta = { origin: "manual" };
 
 const sourceCount = sql<number>`(SELECT count(*) FROM source_refs r WHERE r.sticky_id = ${stickies.id})`.mapWith(
   Number,
 );
 
-type StickyRow = typeof stickies.$inferSelect & { sourceCount: number };
+export type StickyRow = typeof stickies.$inferSelect & { sourceCount: number };
 
-function toDto(row: StickyRow): StickyDto {
+export function toDto(row: StickyRow): StickyDto {
   return {
     id: row.id,
     summary: row.summary,
@@ -78,7 +85,12 @@ export function getBoard(db: Queryable, userId: number): BoardDto {
   return { threshold: getThreshold(db, userId), stickies: rows.map(toDto) };
 }
 
-function findSticky(db: Queryable, userId: number, id: number, statuses: Array<"open" | "done">): StickyRow {
+export function findSticky(
+  db: Queryable,
+  userId: number,
+  id: number,
+  statuses: Array<"open" | "done" | "merged">,
+): StickyRow {
   const row = selectStickies(db)
     .where(and(eq(stickies.id, id), eq(stickies.userId, userId), inArray(stickies.status, statuses)))
     .get();
@@ -86,27 +98,41 @@ function findSticky(db: Queryable, userId: number, id: number, statuses: Array<"
   return row;
 }
 
-function reload(db: Queryable, userId: number, id: number): StickyDto {
-  return toDto(findSticky(db, userId, id, ["open", "done"]));
+/** The sticky in any status, or undefined. */
+export function peekSticky(db: Queryable, userId: number, id: number): StickyRow | undefined {
+  return selectStickies(db)
+    .where(and(eq(stickies.id, id), eq(stickies.userId, userId)))
+    .get();
 }
 
-function logActivity(
+export function reload(db: Queryable, userId: number, id: number): StickyDto {
+  return toDto(findSticky(db, userId, id, ["open", "done", "merged"]));
+}
+
+export function logActivity(
   db: Queryable,
   userId: number,
-  stickyId: number,
+  stickyId: number | null,
   type: string,
   data: Record<string, unknown>,
+  meta: ChangeMeta = MANUAL,
 ): void {
-  db.insert(activity).values({ userId, stickyId, type, data, origin: "manual" }).run();
+  db.insert(activity).values({ userId, stickyId, type, data, origin: meta.origin, proposalId: meta.proposalId }).run();
 }
 
-function nowIso(): string {
+/** Open stickies' positions, for finding a free slot. */
+export function occupiedPositions(db: Queryable, userId: number, exceptId?: number) {
+  const filters = [eq(stickies.userId, userId), eq(stickies.status, "open")];
+  if (exceptId !== undefined) filters.push(ne(stickies.id, exceptId));
+  return db.select({ x: stickies.x, y: stickies.y }).from(stickies).where(and(...filters)).all();
+}
+
+export function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function getStickyDetail(db: Queryable, userId: number, id: number): StickyDetailDto {
-  const row = findSticky(db, userId, id, ["open", "done"]);
-  const sources: SourceDto[] = db
+export function listSources(db: Queryable, stickyId: number): SourceDto[] {
+  return db
     .select({
       id: sourceRefs.id,
       source: sourceRefs.source,
@@ -116,9 +142,13 @@ export function getStickyDetail(db: Queryable, userId: number, id: number): Stic
       createdAt: sourceRefs.createdAt,
     })
     .from(sourceRefs)
-    .where(eq(sourceRefs.stickyId, id))
+    .where(eq(sourceRefs.stickyId, stickyId))
     .orderBy(asc(sourceRefs.id))
     .all();
+}
+
+export function getStickyDetail(db: Queryable, userId: number, id: number): StickyDetailDto {
+  const row = findSticky(db, userId, id, ["open", "done"]);
   const history = db
     .select({ id: activity.id, type: activity.type, data: activity.data, origin: activity.origin, at: activity.at })
     .from(activity)
@@ -129,12 +159,12 @@ export function getStickyDetail(db: Queryable, userId: number, id: number): Stic
   return {
     sticky: toDto(row),
     aiRationale: row.aiRationale,
-    sources,
+    sources: listSources(db, id),
     activity: history.map((a) => ({ ...a, data: a.data ?? null })),
   };
 }
 
-export function createSticky(db: Db, userId: number, input: CreateStickyInput): StickyDto {
+export function createSticky(db: Queryable, userId: number, input: CreateStickyInput): StickyDto {
   const quadrant = quadrantAtSticky(input.x, input.y);
   if (!quadrant) throw new DomainError("outside_board", "Stickies must be placed inside a quadrant");
   const scores = defaultScoresFor(quadrant, getThreshold(db, userId));
@@ -151,11 +181,51 @@ export function createSticky(db: Db, userId: number, input: CreateStickyInput): 
   });
 }
 
+/** Creates a sticky with given scores in the first free slot of its quadrant (used by proposals). */
+export function createScoredSticky(
+  db: Queryable,
+  userId: number,
+  input: {
+    summary: string;
+    details?: string;
+    urgency: number;
+    importance: number;
+    deadline?: string | null;
+    project?: string | null;
+    aiRationale?: string | null;
+  },
+  meta: ChangeMeta,
+): StickyDto {
+  return db.transaction((tx) => {
+    const threshold = getThreshold(tx, userId);
+    const quadrant = quadrantOf(input.urgency, input.importance, threshold);
+    const slot = findFreeSlot(quadrant, occupiedPositions(tx, userId));
+    const { id } = tx
+      .insert(stickies)
+      .values({
+        userId,
+        summary: input.summary,
+        details: input.details ?? "",
+        urgency: input.urgency,
+        importance: input.importance,
+        deadline: input.deadline ?? null,
+        project: input.project || null,
+        aiRationale: input.aiRationale || null,
+        ...slot,
+      })
+      .returning({ id: stickies.id })
+      .get();
+    logActivity(tx, userId, id, "created", { quadrant, urgency: input.urgency, importance: input.importance }, meta);
+    reindexSticky(tx, id);
+    return reload(tx, userId, id);
+  });
+}
+
 /**
  * Saves a new position. Within a quadrant this is cosmetic and not logged.
  * Crossing into another quadrant rescores the crossing axis and logs "rescored".
  */
-export function moveSticky(db: Db, userId: number, id: number, input: MoveStickyInput): StickyDto {
+export function moveSticky(db: Queryable, userId: number, id: number, input: MoveStickyInput): StickyDto {
   const target = quadrantAtSticky(input.x, input.y);
   if (!target) throw new DomainError("outside_board", "Stickies must stay inside a quadrant");
 
@@ -190,10 +260,16 @@ export function moveSticky(db: Db, userId: number, id: number, input: MoveSticky
 const EDITABLE_FIELDS = ["summary", "details", "deadline", "project"] as const;
 
 /**
- * Edits fields from the detail panel. A score change that moves the sticky to another
+ * Edits fields (detail panel or accepted proposal). A score change that moves the sticky to another
  * quadrant also moves it to the first free slot there and logs "rescored".
  */
-export function updateSticky(db: Db, userId: number, id: number, input: UpdateStickyInput): StickyDto {
+export function updateSticky(
+  db: Queryable,
+  userId: number,
+  id: number,
+  input: UpdateStickyInput & { aiRationale?: string },
+  meta: ChangeMeta = MANUAL,
+): StickyDto {
   return db.transaction((tx) => {
     const current = findSticky(tx, userId, id, ["open"]);
     const threshold = getThreshold(tx, userId);
@@ -207,46 +283,48 @@ export function updateSticky(db: Db, userId: number, id: number, input: UpdateSt
       patch[field] = next as never;
       // Details can be long: log that they changed, not their content.
       changes[field] =
-        field === "details" ? { from: `${current.details.length} chars`, to: `${String(next).length} chars` } : { from: current[field], to: next };
+        field === "details"
+          ? { from: `${current.details.length} chars`, to: `${String(next).length} chars` }
+          : { from: current[field], to: next };
     }
 
     const urgency = input.urgency ?? current.urgency;
     const importance = input.importance ?? current.importance;
-    const scoresChanged = urgency !== current.urgency || importance !== current.importance;
-    if (scoresChanged) {
+    if (urgency !== current.urgency || importance !== current.importance) {
       patch.urgency = urgency;
       patch.importance = importance;
       const from = quadrantOf(current.urgency, current.importance, threshold);
       const to = quadrantOf(urgency, importance, threshold);
-      if (from !== to) {
-        const others = tx
-          .select({ x: stickies.x, y: stickies.y })
-          .from(stickies)
-          .where(and(eq(stickies.userId, userId), eq(stickies.status, "open"), ne(stickies.id, id)))
-          .all();
-        Object.assign(patch, findFreeSlot(to, others));
-      }
-      logActivity(tx, userId, id, "rescored", {
-        from,
-        to,
-        before: { urgency: current.urgency, importance: current.importance },
-        after: { urgency, importance },
-        via: "panel",
-      });
+      if (from !== to) Object.assign(patch, findFreeSlot(to, occupiedPositions(tx, userId, id)));
+      logActivity(
+        tx,
+        userId,
+        id,
+        "rescored",
+        {
+          from,
+          to,
+          before: { urgency: current.urgency, importance: current.importance },
+          after: { urgency, importance },
+          via: meta.origin === "proposal" ? "proposal" : "panel",
+        },
+        meta,
+      );
     }
+    if (input.aiRationale !== undefined && input.aiRationale !== current.aiRationale) patch.aiRationale = input.aiRationale;
 
     if (Object.keys(patch).length === 0) return toDto(current);
     tx.update(stickies)
       .set({ ...patch, updatedAt: now, lastTouchedAt: now })
       .where(eq(stickies.id, id))
       .run();
-    if (Object.keys(changes).length > 0) logActivity(tx, userId, id, "edited", { changes });
+    if (Object.keys(changes).length > 0) logActivity(tx, userId, id, "edited", { changes }, meta);
     reindexSticky(tx, id);
     return reload(tx, userId, id);
   });
 }
 
-export function completeSticky(db: Db, userId: number, id: number): StickyDto {
+export function completeSticky(db: Queryable, userId: number, id: number, meta: ChangeMeta = MANUAL): StickyDto {
   return db.transaction((tx) => {
     findSticky(tx, userId, id, ["open"]);
     const now = nowIso();
@@ -254,13 +332,13 @@ export function completeSticky(db: Db, userId: number, id: number): StickyDto {
       .set({ status: "done", completedAt: now, updatedAt: now, lastTouchedAt: now })
       .where(eq(stickies.id, id))
       .run();
-    logActivity(tx, userId, id, "completed", {});
+    logActivity(tx, userId, id, "completed", {}, meta);
     return reload(tx, userId, id);
   });
 }
 
 /** Back on the board at its last position, with its last scores. */
-export function reopenSticky(db: Db, userId: number, id: number): StickyDto {
+export function reopenSticky(db: Queryable, userId: number, id: number): StickyDto {
   return db.transaction((tx) => {
     findSticky(tx, userId, id, ["done"]);
     const now = nowIso();
@@ -274,7 +352,7 @@ export function reopenSticky(db: Db, userId: number, id: number): StickyDto {
 }
 
 /** Permanent delete (for mistakes and noise). The activity log keeps the summary. */
-export function deleteSticky(db: Db, userId: number, id: number): void {
+export function deleteSticky(db: Queryable, userId: number, id: number): void {
   db.transaction((tx) => {
     const current = findSticky(tx, userId, id, ["open", "done"]);
     tx.delete(stickies).where(eq(stickies.id, id)).run();
@@ -283,16 +361,65 @@ export function deleteSticky(db: Db, userId: number, id: number): void {
   });
 }
 
-export function addSource(db: Db, userId: number, stickyId: number, input: AddSourceInput): SourceDto {
+/** Which sticky (if any) already owns a source key. */
+export function findSourceOwner(db: Queryable, userId: number, sourceKey: string) {
+  return db
+    .select({ stickyId: sourceRefs.stickyId, summary: stickies.summary, status: stickies.status })
+    .from(sourceRefs)
+    .innerJoin(stickies, eq(stickies.id, sourceRefs.stickyId))
+    .where(and(eq(sourceRefs.userId, userId), eq(sourceRefs.sourceKey, sourceKey)))
+    .get();
+}
+
+export interface NewSourceRef {
+  source: SourceType;
+  sourceKey: string;
+  url: string | null;
+  title: string;
+  excerpt?: string | null;
+}
+
+/** Inserts a source link (caller has checked ownership), logs it and refreshes the search index. */
+export function attachSource(
+  db: Queryable,
+  userId: number,
+  stickyId: number,
+  ref: NewSourceRef,
+  meta: ChangeMeta = MANUAL,
+): SourceDto {
+  const row = db
+    .insert(sourceRefs)
+    .values({
+      userId,
+      stickyId,
+      source: ref.source,
+      sourceKey: ref.sourceKey,
+      url: ref.url,
+      title: ref.title,
+      excerpt: ref.excerpt ?? null,
+    })
+    .returning({
+      id: sourceRefs.id,
+      source: sourceRefs.source,
+      url: sourceRefs.url,
+      title: sourceRefs.title,
+      excerpt: sourceRefs.excerpt,
+      createdAt: sourceRefs.createdAt,
+    })
+    .get();
+  const now = nowIso();
+  db.update(stickies).set({ updatedAt: now, lastTouchedAt: now }).where(eq(stickies.id, stickyId)).run();
+  logActivity(db, userId, stickyId, "source_added", { title: ref.title, url: ref.url }, meta);
+  reindexSticky(db, stickyId);
+  return row;
+}
+
+export function addSource(db: Queryable, userId: number, stickyId: number, input: AddSourceInput): SourceDto {
   return db.transaction((tx) => {
     findSticky(tx, userId, stickyId, ["open", "done"]);
-    const sourceKey = urlSourceKey(input.url);
-    const existing = tx
-      .select({ stickyId: sourceRefs.stickyId, summary: stickies.summary })
-      .from(sourceRefs)
-      .innerJoin(stickies, eq(stickies.id, sourceRefs.stickyId))
-      .where(and(eq(sourceRefs.userId, userId), eq(sourceRefs.sourceKey, sourceKey)))
-      .get();
+    const source = detectSource(input.url);
+    const sourceKey = sourceKeyFor({ source, url: input.url });
+    const existing = findSourceOwner(tx, userId, sourceKey);
     if (existing) {
       throw new DomainError(
         "conflict",
@@ -302,27 +429,11 @@ export function addSource(db: Db, userId: number, stickyId: number, input: AddSo
       );
     }
     const title = input.title || defaultSourceTitle(input.url);
-    const row = tx
-      .insert(sourceRefs)
-      .values({ userId, stickyId, source: detectSource(input.url), sourceKey, url: input.url, title })
-      .returning({
-        id: sourceRefs.id,
-        source: sourceRefs.source,
-        url: sourceRefs.url,
-        title: sourceRefs.title,
-        excerpt: sourceRefs.excerpt,
-        createdAt: sourceRefs.createdAt,
-      })
-      .get();
-    const now = nowIso();
-    tx.update(stickies).set({ updatedAt: now, lastTouchedAt: now }).where(eq(stickies.id, stickyId)).run();
-    logActivity(tx, userId, stickyId, "source_added", { title, url: input.url });
-    reindexSticky(tx, stickyId);
-    return row;
+    return attachSource(tx, userId, stickyId, { source, sourceKey, url: input.url, title });
   });
 }
 
-export function removeSource(db: Db, userId: number, stickyId: number, sourceId: number): void {
+export function removeSource(db: Queryable, userId: number, stickyId: number, sourceId: number): void {
   db.transaction((tx) => {
     findSticky(tx, userId, stickyId, ["open", "done"]);
     const row = tx

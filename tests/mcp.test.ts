@@ -48,13 +48,14 @@ async function tool<T = Record<string, unknown>>(name: string, args: Record<stri
 }
 
 describe("MCP server", () => {
-  it("lists only read-only tools and gives instructions", async () => {
+  it("only the proposal tools write, none destructively, and instructions forbid external writes", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(
-      ["get_activity", "get_context", "get_sticky", "list_stickies", "search_stickies"].sort(),
-    );
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    const writers = tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name);
+    expect(writers.sort()).toEqual(["apply_proposals", "reject_proposals", "submit_proposals"]);
+    expect(tools.every((t) => t.annotations?.destructiveHint === false)).toBe(true);
+    expect(tools).toHaveLength(10);
     expect(client.getInstructions()).toMatch(/never writes to external tools/i);
+    expect(client.getInstructions()).toMatch(/explicitly approved/i);
   });
 
   it("get_context returns about me, date in the user's zone, scoring rules and counts", async () => {

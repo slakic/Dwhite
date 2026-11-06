@@ -225,6 +225,7 @@ Checks: contract tests via the SDK's in-memory transport; in Claude Desktop, "wh
 **M5 — Proposals engine**
 Scope: batches/proposals/scan_state tables; `submit_proposals`, `apply_proposals`, `reject_proposals`, `find_by_source`, `list_proposals`; warnings, supersede, stale, merge, set_focus; source-key normalization.
 Checks: unit tests for apply per kind, idempotency, stale detection, duplicate source blocking, Slack reply→root normalization.
+Notes from building it: the MCP SDK validates the whole `submit_proposals` call against the schema, so a malformed proposal fails the call (Claude fixes and resubmits); checks that need the database (missing or closed targets) are reported per item. Accepting a question requires an answer; answers reach Claude once through `get_context.answeredQuestions`. Setting focus does not count as an edit, so it doesn't make other proposals stale. Merge keeps the higher of each score and the earliest deadline. Rejection reasons are kept in `decision_note`.
 
 **M6 — Inbox and preview**
 Scope: inbox panel grouped by batch, ghost previews, accept / edit-and-accept / reject, bulk actions, question answering, inbox badge.

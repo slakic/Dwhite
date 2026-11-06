@@ -108,3 +108,71 @@ export const sourceRefs = sqliteTable(
     index("source_refs_sticky_idx").on(t.stickyId),
   ],
 );
+
+export const PROPOSAL_KINDS = ["create", "update", "move", "merge", "complete", "set_focus", "question"] as const;
+export const PROPOSAL_STATUSES = ["pending", "accepted", "rejected", "superseded", "stale"] as const;
+
+/** One scan or request from Claude (or, later, the "What's new" button). */
+export const proposalBatches = sqliteTable(
+  "proposal_batches",
+  {
+    id: integer("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    origin: text("origin", { enum: ["chat", "button", "app"] }).notNull(),
+    scopeNote: text("scope_note"),
+    sourcesScanned: text("sources_scanned", { mode: "json" }).$type<unknown[]>().notNull(),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [index("proposal_batches_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** A suggested change to the board. Nothing changes until it is accepted. */
+export const proposals = sqliteTable(
+  "proposals",
+  {
+    id: integer("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    batchId: integer("batch_id")
+      .notNull()
+      .references(() => proposalBatches.id),
+    kind: text("kind", { enum: PROPOSAL_KINDS }).notNull(),
+    targetStickyId: integer("target_sticky_id"),
+    /** updated_at of the target(s) when proposed; a mismatch on apply means the proposal is stale. */
+    targetVersions: text("target_versions", { mode: "json" }).$type<Record<string, string>>(),
+    payload: text("payload", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    rationale: text("rationale").notNull().default(""),
+    sourceRefs: text("source_refs", { mode: "json" }).$type<unknown[]>().notNull(),
+    /** Normalized keys of source_refs, space-separated with leading/trailing space, for lookups. */
+    sourceKeys: text("source_keys").notNull().default(""),
+    warnings: text("warnings", { mode: "json" }).$type<unknown[]>().notNull(),
+    status: text("status", { enum: PROPOSAL_STATUSES }).notNull().default("pending"),
+    answer: text("answer"),
+    /** Why it was rejected, or a note added when accepting. */
+    decisionNote: text("decision_note"),
+    resultStickyId: integer("result_sticky_id"),
+    decidedAt: text("decided_at"),
+    decidedVia: text("decided_via", { enum: ["app", "chat"] }),
+    /** For answered questions: when Claude last received the answer via get_context. */
+    deliveredAt: text("delivered_at"),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [index("proposals_user_status_idx").on(t.userId, t.status), index("proposals_batch_idx").on(t.batchId)],
+);
+
+/** How far each source has been scanned; offered to Claude as the starting point of the next scan. */
+export const scanState = sqliteTable(
+  "scan_state",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    source: text("source").notNull(),
+    lastScannedTo: text("last_scanned_to").notNull(),
+    lastBatchId: integer("last_batch_id"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.source] })],
+);

@@ -8,15 +8,29 @@ import { DomainError } from "../../domain/errors.js";
 import { getProfile, getTimeZone } from "../../domain/profile.js";
 import { getStickyDetail, getThreshold, listStickies, searchStickies } from "../../domain/stickies.js";
 import { addDays, localDate, localDayRange } from "../../domain/time.js";
+import {
+  acceptProposal,
+  findBySource,
+  getScanState,
+  listProposals,
+  pendingCount,
+  rejectProposal,
+  submitProposals,
+  takeAnsweredQuestions,
+} from "../../domain/proposals.js";
+import { SCANNABLE_SOURCES, batchInput, proposalEdits, proposalInput } from "../../shared/proposals.js";
 import type { StickyDto } from "../../shared/api.js";
 import { QUADRANTS, quadrantOf, type Quadrant } from "../../shared/board.js";
 
 export const SERVER_INSTRUCTIONS = `Dwhite is the user's personal Eisenhower task board ("stickies" in four quadrants: 1 Do, 2 Schedule, 3 Delegate, 4 Eliminate/defer).
 - Call get_context first in every Dwhite workflow: it has the user's "About me" (role, projects, goals, who matters), today's date in their time zone, and the scoring rules.
 - Urgency and importance are each scored 1-5; a score at or above the threshold (usually 4) counts as high and decides the quadrant.
-- Before suggesting a new task, check it isn't already on the board with search_stickies.
-- Dwhite never writes to external tools. Never send messages, edit issues, change emails or create events in other connectors as part of a Dwhite workflow.
-- This version is read-only: tools that propose changes arrive in a later version. Describe suggested changes to the user in chat instead.`;
+- Every change to the board is a proposal the user reviews. Never change stickies any other way.
+- Before proposing a new sticky: call find_by_source with the item's permalinks, then search_stickies with its key words. If it is already on the board, propose an "update" (new information or source) or nothing; if two stickies are the same task, propose a "merge". Ask a "question" proposal instead of guessing when context is missing.
+- Submit all proposals of one scan or request in ONE submit_proposals call, with sourcesScanned listing every source you read (status "failed" with the error if a connector failed; that keeps the gap for the next scan).
+- Scans: start each source from lastScans[source].lastScannedTo in get_context (first scan: look back settings.firstScanLookbackDays days).
+- After submitting, show the user a short numbered list. Call apply_proposals only for the ids the user explicitly approved in this conversation; otherwise they review them in Dwhite's inbox.
+- Dwhite never writes to external tools. Never send messages, edit issues, change emails, create events or react in other connectors as part of a Dwhite workflow.`;
 
 const QUADRANT_IDS = ["do", "schedule", "delegate", "eliminate"] as const;
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
@@ -106,6 +120,9 @@ export function createMcpServer(db: Db, userId = DEFAULT_USER_ID): McpServer {
             neglectedDays: profile.neglectedDays,
             firstScanLookbackDays: profile.firstScanLookbackDays,
           },
+          lastScans: getScanState(db, userId),
+          pendingProposals: pendingCount(db, userId),
+          answeredQuestions: takeAnsweredQuestions(db, userId),
         };
       }),
   );
@@ -216,6 +233,105 @@ export function createMcpServer(db: Db, userId = DEFAULT_USER_ID): McpServer {
         return { from: first, to: last, timezone, stickyCount: stickies.length, stickies };
       });
     },
+  );
+
+  const sourceLookup = z.object({
+    source: z.enum(SCANNABLE_SOURCES),
+    url: z.string().optional(),
+    externalId: z.string().optional(),
+    title: z.string().optional().describe("For tl;dv action items: the item text."),
+    excerpt: z.string().optional(),
+  });
+
+  server.registerTool(
+    "find_by_source",
+    {
+      title: "Find stickies by source",
+      description:
+        "Checks whether messages/threads/issues/meetings are already on the board or in a pending proposal. Slack replies map to their thread. Call before proposing new stickies.",
+      inputSchema: { sources: z.array(sourceLookup).min(1).max(50) },
+      annotations: readOnly,
+    },
+    ({ sources }) => run(() => findBySource(db, userId, sources.map((s) => ({ ...s, title: s.title ?? "" })))),
+  );
+
+  server.registerTool(
+    "submit_proposals",
+    {
+      title: "Submit proposals",
+      description: `Proposes changes to the board for the user to review. Nothing changes until accepted.
+Kinds: create (new sticky with urgency/importance 1-5, rationale and sources), update (new info via appendDetails, or new sources, deadline, project), move (rescore), merge (fold a duplicate into a sticky), complete (evidence the work is done), set_focus (the day's top stickies, max focusLimit), question (when context is missing).
+Each proposal is validated on its own; failures are reported per index. Older pending proposals citing the same source are superseded.`,
+      inputSchema: {
+        batch: batchInput,
+        proposals: z.array(proposalInput).min(1).max(50),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    ({ batch, proposals }) => run(() => submitProposals(db, userId, batch, proposals)),
+  );
+
+  server.registerTool(
+    "list_proposals",
+    {
+      title: "List proposals",
+      description: "Proposals awaiting review (pending or stale), grouped by batch. Use status to see decided ones.",
+      inputSchema: {
+        status: z.enum(["open", "accepted", "rejected", "all"]).optional().describe("open = pending + stale (default)."),
+        batchId: z.number().int().positive().optional(),
+      },
+      annotations: readOnly,
+    },
+    ({ status, batchId }) =>
+      run(() => {
+        const byStatus = {
+          open: ["pending", "stale"],
+          accepted: ["accepted"],
+          rejected: ["rejected", "superseded"],
+          all: ["pending", "stale", "accepted", "rejected", "superseded"],
+        } as const;
+        return listProposals(db, userId, { statuses: [...byStatus[status ?? "open"]], batchId });
+      }),
+  );
+
+  server.registerTool(
+    "apply_proposals",
+    {
+      title: "Apply proposals",
+      description:
+        "Accepts proposals the user EXPLICITLY approved in this conversation, optionally with their edits (e.g. a different quadrant via urgency/importance). Questions are accepted by giving edits.answer. A stale proposal (its sticky changed since) needs force: true after the user confirms.",
+      inputSchema: {
+        items: z
+          .array(
+            z.object({
+              id: z.number().int().positive(),
+              edits: proposalEdits.optional(),
+              force: z.boolean().optional(),
+            }),
+          )
+          .min(1)
+          .max(50),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ items }) =>
+      run(() => ({
+        results: items.map((i) => acceptProposal(db, userId, i.id, { edits: i.edits, force: i.force, via: "chat" })),
+      })),
+  );
+
+  server.registerTool(
+    "reject_proposals",
+    {
+      title: "Reject proposals",
+      description: "Rejects proposals the user declined, with an optional reason.",
+      inputSchema: {
+        ids: z.array(z.number().int().positive()).min(1).max(50),
+        reason: z.string().max(500).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ ids, reason }) => run(() => ({ results: ids.map((id) => rejectProposal(db, userId, id, { reason, via: "chat" })) })),
   );
 
   return server;

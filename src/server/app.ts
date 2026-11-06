@@ -28,6 +28,8 @@ import {
   updateStickyInput,
 } from "../shared/api.js";
 import { getProfile, updateProfile } from "../domain/profile.js";
+import { acceptProposal, listProposals, pendingCount, rejectProposal } from "../domain/proposals.js";
+import { acceptInput, rejectInput } from "../shared/proposals.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -104,6 +106,25 @@ export function createApp(db: Db) {
   app.put("/api/profile", async (c) => {
     const input = await parseBody(c, updateProfileInput);
     return c.json(updateProfile(db, currentUserId(), input));
+  });
+
+  app.get("/api/proposals", (c) => {
+    const all = c.req.query("status") === "all";
+    return c.json(
+      listProposals(db, currentUserId(), all ? { statuses: ["pending", "stale", "accepted", "rejected", "superseded"] } : {}),
+    );
+  });
+
+  app.get("/api/proposals/count", (c) => c.json({ pending: pendingCount(db, currentUserId()) }));
+
+  app.post("/api/proposals/:id/accept", async (c) => {
+    const input = await parseBody(c, acceptInput);
+    return c.json(acceptProposal(db, currentUserId(), parseId(c), { ...input, via: "app" }));
+  });
+
+  app.post("/api/proposals/:id/reject", async (c) => {
+    const input = await parseBody(c, rejectInput);
+    return c.json(rejectProposal(db, currentUserId(), parseId(c), { ...input, via: "app" }));
   });
 
   app.get("/api/projects", (c) => c.json(listProjects(db, currentUserId())));

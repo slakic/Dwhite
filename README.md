@@ -49,7 +49,14 @@ Dwhite's MCP server runs inside the container over stdio; there is no network po
 }
 ```
 
-Tools (read-only in this version): `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`. Try: *"What's in my Do quadrant in Dwhite?"*
+Tools:
+
+- Read: `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`, `find_by_source`, `list_proposals`.
+- Proposals (change nothing until accepted): `submit_proposals`, `apply_proposals` (only for ids you approve in the chat), `reject_proposals`.
+
+Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest where it belongs: …"*. Until the inbox UI arrives (M6), approve proposals in the chat ("apply 1 and 3").
+
+Duplicates: every proposed source gets a normalized key (Slack: channel + thread root, so replies match their thread; YouTrack issue id; Gmail thread id; tl;dv meeting + item text). A key can belong to only one sticky; Claude is told to check `find_by_source` and `search_stickies` first, and Dwhite flags or blocks anything that slips through.
 
 Write a short **About me** in the app first: Claude reads it to judge importance. The app reports your browser's time zone automatically so "today" matches your day.
 
