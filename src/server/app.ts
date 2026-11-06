@@ -24,8 +24,10 @@ import {
   archiveQuery,
   createStickyInput,
   moveStickyInput,
+  updateProfileInput,
   updateStickyInput,
 } from "../shared/api.js";
+import { getProfile, updateProfile } from "../domain/profile.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -96,6 +98,13 @@ export function createApp(db: Db) {
   });
 
   app.get("/api/board", (c) => c.json(getBoard(db, currentUserId())));
+
+  app.get("/api/profile", (c) => c.json(getProfile(db, currentUserId())));
+
+  app.put("/api/profile", async (c) => {
+    const input = await parseBody(c, updateProfileInput);
+    return c.json(updateProfile(db, currentUserId(), input));
+  });
 
   app.get("/api/projects", (c) => c.json(listProjects(db, currentUserId())));
 

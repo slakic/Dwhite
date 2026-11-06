@@ -38,6 +38,23 @@ Dev data goes to `./data/dwhite.db` (git-ignored).
 - Hover and click ✓ (or "Mark done" in the panel) to complete a sticky; Undo appears briefly.
 - **Archive** lists done stickies with full-text search and project/date filters; open one to reopen it.
 
+## Connect Claude Desktop (MCP)
+
+Dwhite's MCP server runs inside the container over stdio; there is no network port for it. With the container running, add this to Claude Desktop's config (Settings → Developer → Edit Config, i.e. `%APPDATA%Claudeclaude_desktop_config.json`) under `mcpServers`, next to any servers already there, then restart Claude Desktop:
+
+```json
+"dwhite": {
+  "command": "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe",
+  "args": ["exec", "-i", "dwhite", "node", "dist/server/mcp/stdio.js"]
+}
+```
+
+Tools (read-only in this version): `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`. Try: *"What's in my Do quadrant in Dwhite?"*
+
+Write a short **About me** in the app first: Claude reads it to judge importance. The app reports your browser's time zone automatically so "today" matches your day.
+
+Troubleshooting: if Claude shows the server as failed, check `docker ps` lists `dwhite`, and that the path to `docker.exe` is right (`where docker`).
+
 ## Database changes
 
 Edit `src/db/schema.ts`, then:

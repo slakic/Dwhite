@@ -6,6 +6,7 @@ export const keys = {
   detail: (id: number) => ["sticky", id] as const,
   archive: ["archive"] as const,
   projects: ["projects"] as const,
+  profile: ["profile"] as const,
 };
 
 /** After any sticky change, refresh everything that might show it. */

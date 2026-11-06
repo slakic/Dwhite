@@ -59,7 +59,7 @@ test("details, rescoring, done, archive search and reopen", async ({ page, reque
   await expect(page.getByRole("status")).toContainText("Done: Pay the vendor");
 
   // Archive search by a word from the details.
-  await page.getByRole("button", { name: "archive" }).click();
+  await page.getByRole("button", { name: "Archive" }).click();
   await page.getByLabel("Search archive").fill("invoice");
   const item = page.getByTestId("archive-item").filter({ hasText: "Pay the vendor" });
   await expect(item).toBeVisible();
@@ -74,7 +74,7 @@ test("details, rescoring, done, archive search and reopen", async ({ page, reque
   await expect.poll(async () => (await getSticky(request, created.id)).status).toBe("open");
   const reopened = await getSticky(request, created.id);
   expect({ x: reopened.x, y: reopened.y }).toEqual({ x: beforeDone.x, y: beforeDone.y });
-  await page.getByRole("button", { name: "board" }).click();
+  await page.getByRole("button", { name: "Board" }).click();
   await expect(sticky).toBeVisible();
 });
 

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import type { Db, Queryable } from "../db/client.js";
 import { activity, settings, sourceRefs, stickies } from "../db/schema.js";
 import {
@@ -9,6 +9,7 @@ import {
   quadrantAtSticky,
   quadrantOf,
   rescoreForQuadrant,
+  type Quadrant,
 } from "../shared/board.js";
 import type {
   AddSourceInput,
@@ -23,16 +24,10 @@ import type {
   UpdateStickyInput,
 } from "../shared/api.js";
 import { reindexSticky, removeFromIndex, toMatchQuery } from "./search.js";
+import { DomainError } from "./errors.js";
 import { defaultSourceTitle, detectSource, urlSourceKey } from "./sources.js";
 
-export class DomainError extends Error {
-  constructor(
-    public readonly code: "not_found" | "outside_board" | "conflict" | "invalid_state",
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { DomainError };
 
 const sourceCount = sql<number>`(SELECT count(*) FROM source_refs r WHERE r.sticky_id = ${stickies.id})`.mapWith(
   Number,
@@ -55,7 +50,9 @@ function toDto(row: StickyRow): StickyDto {
     focusDate: row.focusDate,
     completedAt: row.completedAt,
     sourceCount: row.sourceCount,
+    createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    lastTouchedAt: row.lastTouchedAt,
   };
 }
 
@@ -340,19 +337,27 @@ export function removeSource(db: Db, userId: number, stickyId: number, sourceId:
   });
 }
 
-/** Done stickies, newest first; with a query, best matches first and a highlighted snippet. */
-export function searchArchive(db: Queryable, userId: number, query: ArchiveQuery): ArchiveItemDto[] {
-  const filters = [eq(stickies.userId, userId), eq(stickies.status, "done")];
-  if (query.project) filters.push(eq(stickies.project, query.project));
-  if (query.from) filters.push(gte(stickies.completedAt, query.from));
-  if (query.to) filters.push(lt(stickies.completedAt, query.to));
+interface SearchFilters {
+  status: "open" | "done" | "all";
+  project?: string;
+  completedFrom?: string;
+  completedTo?: string;
+  limit: number;
+}
 
-  const match = query.q ? toMatchQuery(query.q) : null;
+function searchInternal(db: Queryable, userId: number, q: string | undefined, f: SearchFilters): ArchiveItemDto[] {
+  const filters = [eq(stickies.userId, userId)];
+  filters.push(f.status === "all" ? inArray(stickies.status, ["open", "done"]) : eq(stickies.status, f.status));
+  if (f.project) filters.push(eq(stickies.project, f.project));
+  if (f.completedFrom) filters.push(gte(stickies.completedAt, f.completedFrom));
+  if (f.completedTo) filters.push(lt(stickies.completedAt, f.completedTo));
+
+  const match = q ? toMatchQuery(q) : null;
   if (!match) {
     return selectStickies(db)
       .where(and(...filters))
-      .orderBy(desc(stickies.completedAt))
-      .limit(200)
+      .orderBy(desc(sql`coalesce(${stickies.completedAt}, ${stickies.updatedAt})`))
+      .limit(f.limit)
       .all()
       .map((row) => ({ sticky: toDto(row), snippet: null }));
   }
@@ -367,10 +372,61 @@ export function searchArchive(db: Queryable, userId: number, query: ArchiveQuery
     .from(stickies)
     .innerJoin(sql`sticky_search`, sql`sticky_search.rowid = ${stickies.id}`)
     .where(and(...filters, sql`sticky_search MATCH ${match}`))
-    .orderBy(sql`bm25(sticky_search)`, desc(stickies.completedAt))
-    .limit(200)
+    .orderBy(sql`bm25(sticky_search)`, desc(stickies.updatedAt))
+    .limit(f.limit)
     .all();
   return rows.map(({ snippet, ...row }) => ({ sticky: toDto(row), snippet }));
+}
+
+/** Done stickies, newest first; with a query, best matches first and a highlighted snippet. */
+export function searchArchive(db: Queryable, userId: number, query: ArchiveQuery): ArchiveItemDto[] {
+  return searchInternal(db, userId, query.q, {
+    status: "done",
+    project: query.project,
+    completedFrom: query.from,
+    completedTo: query.to,
+    limit: 200,
+  });
+}
+
+/** Full-text search over open and/or done stickies (used by Claude to find duplicates). */
+export function searchStickies(
+  db: Queryable,
+  userId: number,
+  q: string,
+  status: "open" | "done" | "all" = "all",
+  limit = 10,
+): ArchiveItemDto[] {
+  if (!toMatchQuery(q)) return [];
+  return searchInternal(db, userId, q, { status, limit });
+}
+
+export interface ListFilters {
+  status?: "open" | "done";
+  quadrant?: Quadrant;
+  project?: string;
+  focusDate?: string;
+  /** Deadline on or before this YYYY-MM-DD. */
+  deadlineBefore?: string;
+  /** Not touched since this ISO instant. */
+  untouchedSince?: string;
+  limit?: number;
+}
+
+export function listStickies(db: Queryable, userId: number, f: ListFilters): StickyDto[] {
+  const filters = [eq(stickies.userId, userId), eq(stickies.status, f.status ?? "open")];
+  if (f.project) filters.push(eq(stickies.project, f.project));
+  if (f.focusDate) filters.push(eq(stickies.focusDate, f.focusDate));
+  if (f.deadlineBefore) filters.push(isNotNull(stickies.deadline), lte(stickies.deadline, f.deadlineBefore));
+  if (f.untouchedSince) filters.push(lt(stickies.lastTouchedAt, f.untouchedSince));
+  const threshold = getThreshold(db, userId);
+  return selectStickies(db)
+    .where(and(...filters))
+    .orderBy(desc(stickies.importance), desc(stickies.urgency), asc(stickies.deadline), asc(stickies.id))
+    .all()
+    .map(toDto)
+    .filter((s) => !f.quadrant || quadrantOf(s.urgency, s.importance, threshold) === f.quadrant)
+    .slice(0, f.limit ?? 200);
 }
 
 export function listProjects(db: Queryable, userId: number): string[] {

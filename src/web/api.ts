@@ -2,9 +2,11 @@ import type {
   ApiError,
   ArchiveItemDto,
   BoardDto,
+  ProfileDto,
   SourceDto,
   StickyDetailDto,
   StickyDto,
+  UpdateProfileInput,
   UpdateStickyInput,
 } from "../shared/api";
 
@@ -32,6 +34,8 @@ export const api = {
   board: () => request<BoardDto>("GET", "/api/board"),
   detail: (id: number) => request<StickyDetailDto>("GET", `/api/stickies/${id}`),
   projects: () => request<string[]>("GET", "/api/projects"),
+  profile: () => request<ProfileDto>("GET", "/api/profile"),
+  saveProfile: (p: UpdateProfileInput) => request<ProfileDto>("PUT", "/api/profile", p),
   archive: (f: ArchiveFilters) => {
     const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));
     return request<ArchiveItemDto[]>("GET", `/api/archive?${qs}`);

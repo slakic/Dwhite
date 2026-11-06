@@ -42,6 +42,15 @@ export const archiveQuery = z.object({
   to: z.iso.datetime().optional(),
 });
 
+export const MAX_ABOUT_ME_LENGTH = 10_000;
+export const updateProfileInput = z
+  .object({
+    aboutMe: z.string().max(MAX_ABOUT_ME_LENGTH),
+    timezone: z.string().trim().min(1).max(64),
+  })
+  .partial();
+
+export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 export type CreateStickyInput = z.infer<typeof createStickyInput>;
 export type MoveStickyInput = z.infer<typeof moveStickyInput>;
 export type UpdateStickyInput = z.infer<typeof updateStickyInput>;
@@ -62,7 +71,9 @@ export interface StickyDto {
   focusDate: string | null;
   completedAt: string | null;
   sourceCount: number;
+  createdAt: string;
   updatedAt: string;
+  lastTouchedAt: string;
 }
 
 export interface SourceDto {
@@ -103,4 +114,13 @@ export interface ArchiveItemDto {
 export interface ApiError {
   error: string;
   code: string;
+}
+
+export interface ProfileDto {
+  aboutMe: string;
+  /** IANA zone (e.g. Europe/Belgrade); null until the web app has reported one. */
+  timezone: string | null;
+  focusLimit: number;
+  neglectedDays: number;
+  firstScanLookbackDays: number;
 }
