@@ -1,0 +1,14 @@
+services:
+  dwhite:
+    build: .
+    image: dwhite:local
+    container_name: dwhite
+    restart: unless-stopped
+    ports:
+      # Bound to localhost only: Dwhite has no login in the first version.
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - dwhite-data:/data
+
+volumes:
+  dwhite-data:
