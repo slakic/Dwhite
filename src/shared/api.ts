@@ -43,12 +43,33 @@ export const archiveQuery = z.object({
 });
 
 export const MAX_ABOUT_ME_LENGTH = 10_000;
+/** Tools a scan can cover. Which ones are actually connected is decided in Claude, not Dwhite. */
+export const SCAN_TARGETS = ["slack", "tldv", "youtrack", "gmail", "gcal"] as const;
+export type ScanTarget = (typeof SCAN_TARGETS)[number];
 export const updateProfileInput = z
   .object({
     aboutMe: z.string().max(MAX_ABOUT_ME_LENGTH),
     timezone: z.string().trim().min(1).max(64),
+    scanSources: z.array(z.enum(SCAN_TARGETS)).min(1).max(SCAN_TARGETS.length),
   })
   .partial();
+export const scanPromptQuery = z.object({
+  /** Comma-separated scan targets; default: the user's scan sources. */
+  sources: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return undefined;
+      const list = [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))];
+      const bad = list.filter((s) => !(SCAN_TARGETS as readonly string[]).includes(s));
+      if (bad.length) {
+        ctx.addIssue({ code: "custom", message: `Unknown source(s): ${bad.join(", ")}` });
+        return z.NEVER;
+      }
+      return list as ScanTarget[];
+    }),
+  project: z.string().trim().max(MAX_PROJECT_LENGTH).optional(),
+});
 
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 export type CreateStickyInput = z.infer<typeof createStickyInput>;
@@ -123,4 +144,6 @@ export interface ProfileDto {
   focusLimit: number;
   neglectedDays: number;
   firstScanLookbackDays: number;
+  /** Sources the "What's new" scan covers by default. */
+  scanSources: ScanTarget[];
 }

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db, Queryable } from "../db/client.js";
 import { settings } from "../db/schema.js";
-import type { ProfileDto, UpdateProfileInput } from "../shared/api.js";
+import { SCAN_TARGETS, type ProfileDto, type ScanTarget, type UpdateProfileInput } from "../shared/api.js";
 import { isValidTimeZone } from "./time.js";
 import { DomainError } from "./errors.js";
 
@@ -28,6 +28,22 @@ function intSetting(db: Queryable, userId: number, key: string, fallback: number
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
+/** Slack is the first integration (roadmap Phase 3). */
+export const DEFAULT_SCAN_SOURCES: ScanTarget[] = ["slack"];
+
+function scanSources(db: Queryable, userId: number): ScanTarget[] {
+  try {
+    const parsed = JSON.parse(getSetting(db, userId, "scan_sources") ?? "null") as unknown;
+    if (Array.isArray(parsed)) {
+      const valid = parsed.filter((s): s is ScanTarget => (SCAN_TARGETS as readonly unknown[]).includes(s));
+      if (valid.length) return valid;
+    }
+  } catch {
+    // fall through to the default
+  }
+  return DEFAULT_SCAN_SOURCES;
+}
+
 export function getTimeZone(db: Queryable, userId: number): string {
   const tz = getSetting(db, userId, "timezone");
   return tz && isValidTimeZone(tz) ? tz : FALLBACK_TIME_ZONE;
@@ -41,6 +57,7 @@ export function getProfile(db: Queryable, userId: number): ProfileDto {
     focusLimit: intSetting(db, userId, "focus_limit", 5),
     neglectedDays: intSetting(db, userId, "neglected_days", 14),
     firstScanLookbackDays: intSetting(db, userId, "first_scan_lookback_days", 7),
+    scanSources: scanSources(db, userId),
   };
 }
 
@@ -51,6 +68,11 @@ export function updateProfile(db: Db, userId: number, input: UpdateProfileInput)
   db.transaction((tx) => {
     if (input.aboutMe !== undefined) setSetting(tx, userId, "about_me", input.aboutMe);
     if (input.timezone !== undefined) setSetting(tx, userId, "timezone", input.timezone);
+    if (input.scanSources !== undefined) {
+      // Stored in a fixed order so prompts are stable.
+      const ordered = SCAN_TARGETS.filter((s) => input.scanSources!.includes(s));
+      setSetting(tx, userId, "scan_sources", JSON.stringify(ordered));
+    }
   });
   return getProfile(db, userId);
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { keys } from "../queries";
-import { MAX_ABOUT_ME_LENGTH } from "../../shared/api";
+import { MAX_ABOUT_ME_LENGTH, SCAN_TARGETS, type ScanTarget } from "../../shared/api";
+import { SOURCE_LABELS } from "../format";
 
 const TEMPLATE = `## Role
 What I do and what I'm accountable for.
@@ -38,19 +39,25 @@ export function AboutView() {
   const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile });
   const [aboutMe, setAboutMe] = useState<string | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
+  const [scanSources, setScanSources] = useState<ScanTarget[] | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
   const text = aboutMe ?? profile.data?.aboutMe ?? "";
   const tz = timezone ?? profile.data?.timezone ?? browserTimeZone();
+  const sources = scanSources ?? profile.data?.scanSources ?? ["slack"];
   const dirty =
-    profile.data !== undefined && (text !== profile.data.aboutMe || tz !== (profile.data.timezone ?? browserTimeZone()));
+    profile.data !== undefined &&
+    (text !== profile.data.aboutMe ||
+      tz !== (profile.data.timezone ?? browserTimeZone()) ||
+      sources.join() !== profile.data.scanSources.join());
 
   const save = useMutation({
-    mutationFn: () => api.saveProfile({ aboutMe: text, timezone: tz.trim() }),
+    mutationFn: () => api.saveProfile({ aboutMe: text, timezone: tz.trim(), scanSources: sources }),
     onSuccess: (p) => {
       qc.setQueryData(keys.profile, p);
       setAboutMe(null);
       setTimezone(null);
+      setScanSources(null);
       setSavedAt(new Date());
     },
   });
@@ -102,6 +109,31 @@ export function AboutView() {
             </button>
           )}
         </label>
+
+        <fieldset>
+          <legend className="text-sm font-medium">Default scan sources</legend>
+          <span className="block text-xs text-stone-500 mb-1">
+            What “What's new” asks Claude to read. Each one needs its connector set up in Claude Desktop.
+          </span>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {SCAN_TARGETS.map((s) => (
+              <label key={s} className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  aria-label={`Scan ${SOURCE_LABELS[s]}`}
+                  checked={sources.includes(s)}
+                  disabled={sources.length === 1 && sources.includes(s)}
+                  onChange={() =>
+                    setScanSources(
+                      sources.includes(s) ? sources.filter((x) => x !== s) : SCAN_TARGETS.filter((x) => x === s || sources.includes(x)),
+                    )
+                  }
+                />
+                {SOURCE_LABELS[s]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="flex items-center gap-3">
           <button

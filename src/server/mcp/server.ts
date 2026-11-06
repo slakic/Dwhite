@@ -19,6 +19,8 @@ import {
   takeAnsweredQuestions,
 } from "../../domain/proposals.js";
 import { SCANNABLE_SOURCES, batchInput, proposalEdits, proposalInput } from "../../shared/proposals.js";
+import { buildAddInfoPrompt, buildScanPrompt } from "../../domain/prompts.js";
+import { scanPromptQuery } from "../../shared/api.js";
 import type { StickyDto } from "../../shared/api.js";
 import { QUADRANTS, quadrantOf, type Quadrant } from "../../shared/board.js";
 
@@ -332,6 +334,40 @@ Each proposal is validated on its own; failures are reported per index. Older pe
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     ({ ids, reason }) => run(() => ({ results: ids.map((id) => rejectProposal(db, userId, id, { reason, via: "chat" })) })),
+  );
+
+  server.registerPrompt(
+    "scan",
+    {
+      title: "Dwhite: what's new",
+      description: "Scan connected tools for new tasks since the last scan and propose them to Dwhite.",
+      argsSchema: {
+        sources: z
+          .string()
+          .optional()
+          .describe("Comma-separated: slack, tldv, youtrack, gmail, gcal. Default: your Dwhite scan sources."),
+        project: z.string().optional().describe("Only items for this project."),
+      },
+    },
+    (args) => {
+      const parsed = scanPromptQuery.safeParse(args);
+      const opts = parsed.success ? parsed.data : {};
+      return {
+        messages: [{ role: "user", content: { type: "text", text: buildScanPrompt(db, userId, opts) } }],
+      };
+    },
+  );
+
+  server.registerPrompt(
+    "add_info",
+    {
+      title: "Dwhite: add this",
+      description: "Turn pasted text (a message, notes, an email) into Dwhite proposals.",
+      argsSchema: { text: z.string().describe("The information to add.") },
+    },
+    ({ text }) => ({
+      messages: [{ role: "user", content: { type: "text", text: buildAddInfoPrompt(text) } }],
+    }),
   );
 
   return server;

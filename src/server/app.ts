@@ -25,11 +25,13 @@ import {
   createStickyInput,
   moveStickyInput,
   updateProfileInput,
+  scanPromptQuery,
   updateStickyInput,
 } from "../shared/api.js";
 import { getProfile, updateProfile } from "../domain/profile.js";
 import { acceptProposal, listProposals, pendingCount, rejectProposal } from "../domain/proposals.js";
 import { acceptInput, rejectInput } from "../shared/proposals.js";
+import { buildScanPrompt } from "../domain/prompts.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -113,6 +115,11 @@ export function createApp(db: Db) {
     return c.json(
       listProposals(db, currentUserId(), all ? { statuses: ["pending", "stale", "accepted", "rejected", "superseded"] } : {}),
     );
+  });
+
+  app.get("/api/prompts/scan", (c) => {
+    const q = parseQuery(c, scanPromptQuery);
+    return c.json({ text: buildScanPrompt(db, currentUserId(), q) });
   });
 
   app.get("/api/proposals/count", (c) => c.json({ pending: pendingCount(db, currentUserId()) }));

@@ -234,6 +234,7 @@ Checks: manual run-through of flow 3 using proposals submitted from Claude Deskt
 **M7 — Slack scanning**
 Scope: MCP prompts (`scan`, `add_info`), "What's new" copy button (prompt includes per-source last-scan times), Slack guardrail setup notes in README.
 Checks: spec acceptance 5 and 6 on real Slack data; a failed/disconnected Slack connector does not advance `scan_state`.
+Notes from building it: the request text lives in one place (`src/domain/prompts.ts`) and is served both as the MCP prompts `scan`/`add_info` and by `GET /api/prompts/scan` for the button. Default scan sources are a setting (Slack first) because Dwhite cannot see which connectors Claude has. Times in the request are shown in the user's zone with the UTC instant. Read-only Slack is enforced in Claude Desktop with per-tool connector permissions (Custom → Blocked for write tools), documented in the README.
 
 **M8 — Daily loop**
 Scope: Today strip (focus, deadlines, neglected, inbox), `save_daily_review`, `review_today` and `end_of_day` prompts, daily review history page.

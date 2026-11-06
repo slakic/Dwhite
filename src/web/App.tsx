@@ -6,6 +6,7 @@ import { ArchiveView } from "./archive/ArchiveView";
 import { AboutView, useReportTimeZone } from "./about/AboutView";
 import { DetailPanel } from "./panels/DetailPanel";
 import { InboxPanel } from "./inbox/InboxPanel";
+import { WhatsNew } from "./header/WhatsNew";
 import { EMPTY_PREVIEW, type BoardPreview } from "./inbox/preview";
 import { api } from "./api";
 import { keys, useRefreshAll } from "./queries";
@@ -116,8 +117,9 @@ function Shell() {
             </span>
           )}
         </button>
+        <WhatsNew />
         {view === "board" && (
-          <span className="text-sm text-stone-500 hidden lg:inline">
+          <span className="text-sm text-stone-500 hidden xl:inline">
             Double-click a quadrant to add a sticky · click a sticky for details
           </span>
         )}

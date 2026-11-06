@@ -58,6 +58,16 @@ Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest
 
 Duplicates: every proposed source gets a normalized key (Slack: channel + thread root, so replies match their thread; YouTrack issue id; Gmail thread id; tl;dv meeting + item text). A key can belong to only one sticky; Claude is told to check `find_by_source` and `search_stickies` first, and Dwhite flags or blocks anything that slips through.
 
+### Scanning ("What's new")
+
+- **What's new** (header button) copies a ready-made scan request to the clipboard: which sources to read, starting from each source's last successful scan (first scan: last 7 days), and the steps that avoid duplicates. Paste it into Claude Desktop; proposals arrive in the Inbox. You can pick other sources or a project before copying.
+- The same request is in Claude Desktop's prompt menu as **Dwhite: what's new** (MCP prompt `scan`), next to **Dwhite: add this** (`add_info`) for pasted text.
+- Default sources are set on the About me page (Slack to start). Each source needs its connector connected in Claude Desktop; a source Claude can't read is reported as failed in the batch and is retried from the same point next time.
+
+### Keep Slack read-only (do this once)
+
+Dwhite never writes to your tools, and Claude is told not to, but Claude's Slack connector *can* post. Make that impossible during scans: in Claude Desktop open **Customize → Connectors → Slack**, set it to **Custom**, keep the reading tools (search, read channel/thread, read user profile, list channels) on **Always allow**, and set every tool that writes (send message, send draft, schedule message, add reaction, create conversation, create/update canvas, create/update list or record, file upload) to **Blocked** (or at least **Needs approval**). Blocked tools are hidden from Claude entirely. Menu names can differ slightly between app versions.
+
 Write a short **About me** in the app first: Claude reads it to judge importance. The app reports your browser's time zone automatically so "today" matches your day.
 
 Troubleshooting: if Claude shows the server as failed, check `docker ps` lists `dwhite`, and that the path to `docker.exe` is right (`where docker`).

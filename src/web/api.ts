@@ -37,6 +37,12 @@ export const api = {
   projects: () => request<string[]>("GET", "/api/projects"),
   profile: () => request<ProfileDto>("GET", "/api/profile"),
   proposals: () => request<BatchDto[]>("GET", "/api/proposals"),
+  scanPrompt: (o: { sources?: string[]; project?: string }) => {
+    const qs = new URLSearchParams();
+    if (o.sources?.length) qs.set("sources", o.sources.join(","));
+    if (o.project) qs.set("project", o.project);
+    return request<{ text: string }>("GET", `/api/prompts/scan?${qs}`);
+  },
   proposalCount: () => request<{ pending: number }>("GET", "/api/proposals/count"),
   acceptProposal: (id: number, edits?: ProposalEdits, force?: boolean) =>
     request<ApplyResult>("POST", `/api/proposals/${id}/accept`, { edits, force }),
