@@ -77,7 +77,10 @@ Dwhite never writes to your tools, and Claude is told not to, but Claude's Slack
 
 Write a short **About me** in the app first: Claude reads it to judge importance. The app reports your browser's time zone automatically so "today" matches your day.
 
-Troubleshooting: if Claude shows the server as failed, check `docker ps` lists `dwhite`, and that the path to `docker.exe` is right (`where docker`).
+Troubleshooting:
+
+- **Claude says Dwhite is read-only, or doesn't know a tool or prompt:** Claude Desktop loads Dwhite's tools when it starts and keeps that list. After updating Dwhite (`docker compose up -d --build`), fully quit Claude Desktop (system tray icon → Quit, not just closing the window) and start it again.
+- **Claude shows the server as failed:** rebuilding or restarting the container drops Claude Desktop's connection; restart Claude Desktop. Also check that `docker ps` lists `dwhite` and that the path to `docker.exe` is right (`where docker`).
 
 ## Database changes
 
