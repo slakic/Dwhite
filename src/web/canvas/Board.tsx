@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import "@xyflow/react/dist/style.css";
 import { api } from "../api";
+import { keys } from "../queries";
 import type { BoardDto, StickyDto } from "../../shared/api";
 import {
   QUADRANT_HEIGHT,
@@ -22,30 +23,40 @@ import { QuadrantLayer } from "./QuadrantLayer";
 import { StickyNode, type StickyNodeType } from "./StickyNode";
 
 const nodeTypes: NodeTypes = { sticky: StickyNode };
-const BOARD_KEY = ["board"];
 const DRAFT_ID = "draft";
 const BOARD_BOUNDS = { x: 0, y: 0, width: 2 * QUADRANT_WIDTH, height: 2 * QUADRANT_HEIGHT };
 
-export function Board() {
+interface BoardProps {
+  selectedId: number | null;
+  onSelect: (id: number | null) => void;
+  onCompleted: (id: number, summary: string) => void;
+}
+
+export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
   const queryClient = useQueryClient();
   const { screenToFlowPosition, fitBounds } = useReactFlow();
-  const board = useQuery({ queryKey: BOARD_KEY, queryFn: api.board });
+  const board = useQuery({ queryKey: keys.board, queryFn: api.board });
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<StickyNodeType>([]);
 
   const updateCache = useCallback(
     (fn: (stickies: StickyDto[]) => StickyDto[]) =>
-      queryClient.setQueryData<BoardDto>(BOARD_KEY, (old) =>
+      queryClient.setQueryData<BoardDto>(keys.board, (old) =>
         old ? { ...old, stickies: fn(old.stickies) } : old,
       ),
+    [queryClient],
+  );
+
+  const refreshDetail = useCallback(
+    (id: number) => void queryClient.invalidateQueries({ queryKey: keys.detail(id) }),
     [queryClient],
   );
 
   const onFailure = useCallback(
     (err: Error) => {
       setError(err.message);
-      void queryClient.invalidateQueries({ queryKey: BOARD_KEY });
+      void queryClient.invalidateQueries({ queryKey: keys.board });
     },
     [queryClient],
   );
@@ -65,19 +76,39 @@ export function Board() {
   const move = useMutation({
     mutationFn: (v: { id: number; x: number; y: number }) => api.move(v.id, v.x, v.y),
     onMutate: (v) => updateCache((all) => all.map((s) => (s.id === v.id ? { ...s, x: v.x, y: v.y } : s))),
-    onSuccess: (s) => updateCache((all) => all.map((x) => (x.id === s.id ? s : x))),
+    onSuccess: (s) => {
+      updateCache((all) => all.map((x) => (x.id === s.id ? s : x)));
+      refreshDetail(s.id);
+    },
     onError: onFailure,
   });
 
   const rename = useMutation({
-    mutationFn: (v: { id: number; summary: string }) => api.rename(v.id, v.summary),
-    onSuccess: (s) => updateCache((all) => all.map((x) => (x.id === s.id ? s : x))),
+    mutationFn: (v: { id: number; summary: string }) => api.update(v.id, { summary: v.summary }),
+    onSuccess: (s) => {
+      updateCache((all) => all.map((x) => (x.id === s.id ? s : x)));
+      refreshDetail(s.id);
+    },
+    onError: onFailure,
+  });
+
+  const complete = useMutation({
+    mutationFn: (id: number) => api.complete(id),
+    onSuccess: (s) => {
+      updateCache((all) => all.filter((x) => x.id !== s.id));
+      void queryClient.invalidateQueries({ queryKey: keys.archive });
+      if (selectedId === s.id) onSelect(null);
+      onCompleted(s.id, s.summary);
+    },
     onError: onFailure,
   });
 
   const remove = useMutation({
     mutationFn: (id: number) => api.remove(id),
-    onSuccess: (_, id) => updateCache((all) => all.filter((s) => s.id !== id)),
+    onSuccess: (_, id) => {
+      updateCache((all) => all.filter((s) => s.id !== id));
+      if (selectedId === id) onSelect(null);
+    },
     onError: onFailure,
   });
 
@@ -91,8 +122,13 @@ export function Board() {
       position: { x: s.x, y: s.y },
       data: {
         summary: s.summary,
+        deadline: s.deadline,
+        project: s.project,
+        sourceCount: s.sourceCount,
+        active: s.id === selectedId,
         onCommit: (summary) => rename.mutate({ id: s.id, summary }),
         onCancel: () => {},
+        onComplete: () => complete.mutate(s.id),
         onDelete: () => {
           if (window.confirm(`Delete "${s.summary}"? This cannot be undone.`)) remove.mutate(s.id);
         },
@@ -112,12 +148,13 @@ export function Board() {
           draft: true,
           onCommit: (summary) => create.mutate({ summary, ...draft }),
           onCancel: () => setDraft(null),
+          onComplete: () => {},
           onDelete: () => setDraft(null),
         },
       },
     ];
     // mutate functions are stable; depending on the mutation objects would rebuild nodes (and reset drags) on every status change.
-  }, [stickies, draft]);
+  }, [stickies, draft, selectedId]);
 
   useEffect(() => setNodes(builtNodes), [builtNodes, setNodes]);
 
@@ -141,6 +178,8 @@ export function Board() {
         nodes={nodes}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
+        onNodeClick={(_, node) => node.id !== DRAFT_ID && onSelect(Number(node.id))}
+        onPaneClick={() => onSelect(null)}
         onNodeDragStop={(_, node) => {
           if (node.id === DRAFT_ID) return;
           const saved = stickies?.find((s) => String(s.id) === node.id);

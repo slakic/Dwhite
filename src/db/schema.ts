@@ -7,6 +7,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
@@ -79,4 +80,31 @@ export const settings = sqliteTable(
     value: text("value").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+export const SOURCE_TYPES = ["slack", "tldv", "youtrack", "gmail", "gcal", "manual", "other"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
+/** Where a sticky came from. A source belongs to at most one sticky (the basis of duplicate detection). */
+export const sourceRefs = sqliteTable(
+  "source_refs",
+  {
+    id: integer("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    stickyId: integer("sticky_id")
+      .notNull()
+      .references(() => stickies.id, { onDelete: "cascade" }),
+    source: text("source", { enum: SOURCE_TYPES }).notNull(),
+    sourceKey: text("source_key").notNull(),
+    url: text("url"),
+    title: text("title").notNull().default(""),
+    excerpt: text("excerpt"),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [
+    uniqueIndex("source_refs_user_key_idx").on(t.userId, t.sourceKey),
+    index("source_refs_sticky_idx").on(t.stickyId),
+  ],
 );

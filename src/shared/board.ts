@@ -9,8 +9,8 @@
 
 export type Quadrant = "do" | "schedule" | "delegate" | "eliminate";
 
-export const QUADRANT_WIDTH = 1000;
-export const QUADRANT_HEIGHT = 640;
+export const QUADRANT_WIDTH = 900;
+export const QUADRANT_HEIGHT = 560;
 export const STICKY_WIDTH = 200;
 export const STICKY_HEIGHT = 110;
 export const DEFAULT_THRESHOLD = 4;
@@ -75,6 +75,29 @@ export function clampIntoQuadrant(x: number, y: number, quadrant: Quadrant) {
     x: clamp(x, q.x + QUADRANT_PADDING, q.x + QUADRANT_WIDTH - STICKY_WIDTH - QUADRANT_PADDING),
     y: clamp(y, q.y + QUADRANT_PADDING, q.y + QUADRANT_HEIGHT - STICKY_HEIGHT - QUADRANT_PADDING),
   };
+}
+
+/** Space left at the top of each quadrant for its label. */
+export const QUADRANT_LABEL_HEIGHT = 60;
+const SLOT_GAP = 16;
+
+/**
+ * First grid slot in the quadrant that doesn't overlap any of the given sticky positions.
+ * Used when a sticky changes quadrant without being dragged (e.g. rescored in the panel).
+ * Falls back to the top-left slot when the quadrant is full.
+ */
+export function findFreeSlot(quadrant: Quadrant, occupied: ReadonlyArray<{ x: number; y: number }>) {
+  const q = quadrantInfo(quadrant);
+  const overlaps = (x: number, y: number) =>
+    occupied.some(
+      (o) => Math.abs(o.x - x) < STICKY_WIDTH + SLOT_GAP / 2 && Math.abs(o.y - y) < STICKY_HEIGHT + SLOT_GAP / 2,
+    );
+  const startX = q.x + QUADRANT_PADDING;
+  const startY = q.y + QUADRANT_LABEL_HEIGHT;
+  for (let y = startY; y + STICKY_HEIGHT <= q.y + QUADRANT_HEIGHT - QUADRANT_PADDING; y += STICKY_HEIGHT + SLOT_GAP)
+    for (let x = startX; x + STICKY_WIDTH <= q.x + QUADRANT_WIDTH - QUADRANT_PADDING; x += STICKY_WIDTH + SLOT_GAP)
+      if (!overlaps(x, y)) return { x, y };
+  return { x: startX, y: startY };
 }
 
 /** Scores a newly created sticky gets in a quadrant: 4 on the high side, 2 on the low side. */

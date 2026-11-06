@@ -1,4 +1,12 @@
-import type { ApiError, BoardDto, StickyDto } from "../shared/api";
+import type {
+  ApiError,
+  ArchiveItemDto,
+  BoardDto,
+  SourceDto,
+  StickyDetailDto,
+  StickyDto,
+  UpdateStickyInput,
+} from "../shared/api";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -13,13 +21,31 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+export interface ArchiveFilters {
+  q?: string;
+  project?: string;
+  from?: string;
+  to?: string;
+}
+
 export const api = {
   board: () => request<BoardDto>("GET", "/api/board"),
+  detail: (id: number) => request<StickyDetailDto>("GET", `/api/stickies/${id}`),
+  projects: () => request<string[]>("GET", "/api/projects"),
+  archive: (f: ArchiveFilters) => {
+    const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));
+    return request<ArchiveItemDto[]>("GET", `/api/archive?${qs}`);
+  },
   create: (summary: string, x: number, y: number) =>
     request<StickyDto>("POST", "/api/stickies", { summary, x, y }),
   move: (id: number, x: number, y: number) =>
     request<StickyDto>("PUT", `/api/stickies/${id}/position`, { x, y }),
-  rename: (id: number, summary: string) =>
-    request<StickyDto>("PATCH", `/api/stickies/${id}`, { summary }),
+  update: (id: number, patch: UpdateStickyInput) => request<StickyDto>("PATCH", `/api/stickies/${id}`, patch),
+  complete: (id: number) => request<StickyDto>("POST", `/api/stickies/${id}/complete`),
+  reopen: (id: number) => request<StickyDto>("POST", `/api/stickies/${id}/reopen`),
   remove: (id: number) => request<void>("DELETE", `/api/stickies/${id}`),
+  addSource: (id: number, url: string, title?: string) =>
+    request<SourceDto>("POST", `/api/stickies/${id}/sources`, { url, title: title || undefined }),
+  removeSource: (id: number, sourceId: number) =>
+    request<void>("DELETE", `/api/stickies/${id}/sources/${sourceId}`),
 };

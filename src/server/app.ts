@@ -6,13 +6,26 @@ import { DEFAULT_USER_ID } from "../db/client.js";
 import { settings, stickies } from "../db/schema.js";
 import {
   DomainError,
+  addSource,
+  completeSticky,
   createSticky,
   deleteSticky,
   getBoard,
+  getStickyDetail,
+  listProjects,
   moveSticky,
+  removeSource,
+  reopenSticky,
+  searchArchive,
   updateSticky,
 } from "../domain/stickies.js";
-import { createStickyInput, moveStickyInput, updateStickyInput } from "../shared/api.js";
+import {
+  addSourceInput,
+  archiveQuery,
+  createStickyInput,
+  moveStickyInput,
+  updateStickyInput,
+} from "../shared/api.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -30,11 +43,20 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
   return result.data;
 }
 
-function parseId(c: Context): number {
-  const id = Number(c.req.param("id"));
-  if (!Number.isInteger(id) || id <= 0) throw new BadRequest("Invalid id");
+function parseId(c: Context, name = "id"): number {
+  const id = Number(c.req.param(name));
+  if (!Number.isInteger(id) || id <= 0) throw new BadRequest(`Invalid ${name}`);
   return id;
 }
+
+function parseQuery<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
+  const raw = Object.fromEntries(Object.entries(c.req.query()).filter(([, v]) => v !== ""));
+  const result = schema.safeParse(raw);
+  if (!result.success) throw new BadRequest(z.prettifyError(result.error));
+  return result.data;
+}
+
+const STATUS_BY_CODE = { not_found: 404, outside_board: 422, conflict: 409, invalid_state: 409 } as const;
 
 export function createApp(db: Db) {
   const app = new Hono();
@@ -42,8 +64,7 @@ export function createApp(db: Db) {
   app.onError((err, c) => {
     if (err instanceof BadRequest) return c.json({ error: err.message, code: "invalid_input" }, 400);
     if (err instanceof DomainError) {
-      const status = err.code === "not_found" ? 404 : 422;
-      return c.json({ error: err.message, code: err.code }, status);
+      return c.json({ error: err.message, code: err.code }, STATUS_BY_CODE[err.code]);
     }
     console.error(err);
     return c.json({ error: "Internal error", code: "internal" }, 500);
@@ -75,6 +96,26 @@ export function createApp(db: Db) {
   });
 
   app.get("/api/board", (c) => c.json(getBoard(db, currentUserId())));
+
+  app.get("/api/projects", (c) => c.json(listProjects(db, currentUserId())));
+
+  app.get("/api/archive", (c) => c.json(searchArchive(db, currentUserId(), parseQuery(c, archiveQuery))));
+
+  app.get("/api/stickies/:id", (c) => c.json(getStickyDetail(db, currentUserId(), parseId(c))));
+
+  app.post("/api/stickies/:id/complete", (c) => c.json(completeSticky(db, currentUserId(), parseId(c))));
+
+  app.post("/api/stickies/:id/reopen", (c) => c.json(reopenSticky(db, currentUserId(), parseId(c))));
+
+  app.post("/api/stickies/:id/sources", async (c) => {
+    const input = await parseBody(c, addSourceInput);
+    return c.json(addSource(db, currentUserId(), parseId(c), input), 201);
+  });
+
+  app.delete("/api/stickies/:id/sources/:sourceId", (c) => {
+    removeSource(db, currentUserId(), parseId(c), parseId(c, "sourceId"));
+    return c.body(null, 204);
+  });
 
   app.post("/api/stickies", async (c) => {
     const input = await parseBody(c, createStickyInput);

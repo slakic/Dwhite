@@ -120,7 +120,7 @@ Source key rules (in `domain/sources.ts`, unit tested):
 
 ## 4. Canvas behavior
 
-- World layout: four fixed quadrant regions drawn beneath the stickies (React Flow ViewportPortal, pointer-events off so panning and double-click reach the pane), each 1000×640 units; urgent on the left, important on top (Do top-left, Schedule top-right, Delegate bottom-left, Eliminate bottom-right).
+- World layout: four fixed quadrant regions drawn beneath the stickies (React Flow ViewportPortal, pointer-events off so panning and double-click reach the pane), each 900×560 units; urgent on the left, important on top (Do top-left, Schedule top-right, Delegate bottom-left, Eliminate bottom-right).
 - Stickies are custom React Flow nodes (~200×110): summary, up to three badges. Source icons only, no link text.
 - **Quadrant from scores:** `high = score >= threshold` (default 4).
 - **Drag end:** compute the quadrant under the sticky's center. Same quadrant → save position. New quadrant → adjust the crossing axis (into high: `max(score, 4)`; into low: `min(score, 3)`), save, log `rescored`. Dropped outside all quadrants → snap back. The server clamps every saved position so the whole sticky lies inside its quadrant.
@@ -215,11 +215,11 @@ Scope: quadrant layout, sticky node, create (double-click), drag with persistenc
 Checks: unit tests for `quadrantOf` and boundary-crossing rescoring; Playwright smoke: create → drag to another quadrant → reload → position and quadrant persist.
 
 **M3 — Details, completion, archive**
-Scope: detail panel (all fields, Markdown details, source links), done/reopen, archive view with FTS5 search and filters, activity log written on every mutation.
+Scope: detail panel (all fields, Markdown details, source links), done/reopen, archive view with FTS5 search and filters, activity log written on every mutation. Also adds the `source_refs` table (manual links keyed by normalized URL; tool-specific keys come in M5).
 Checks: search finds a done sticky by a word in details; reopen restores it to its last position; activity rows exist for each action.
 
 **M4 — MCP read side and About me**
-Scope: stdio MCP server; `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`; About me editor; `source_refs` table.
+Scope: stdio MCP server; `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`; About me editor.
 Checks: contract tests via the SDK's in-memory transport; in Claude Desktop, "what's in my Do quadrant?" matches the canvas.
 
 **M5 — Proposals engine**

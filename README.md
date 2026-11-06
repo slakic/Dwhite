@@ -34,6 +34,9 @@ Dev data goes to `./data/dwhite.db` (git-ignored).
 - Double-click inside a quadrant to add a sticky; type the summary and press Enter (Esc cancels).
 - Drag to rearrange. Crossing into another quadrant changes urgency/importance (scores 4–5 count as high).
 - Double-click a sticky to edit its summary; hover and click × to delete (asks first).
+- Click a sticky to open its details: scores, deadline, project, Markdown details, source links and history.
+- Hover and click ✓ (or "Mark done" in the panel) to complete a sticky; Undo appears briefly.
+- **Archive** lists done stickies with full-text search and project/date filters; open one to reopen it.
 
 ## Database changes
 

@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+/* Rendered Markdown in sticky details (Tailwind's preflight resets these). */
+.markdown > * + * { margin-top: 0.5em; }
+.markdown ul { list-style: disc; padding-left: 1.25em; }
+.markdown ol { list-style: decimal; padding-left: 1.25em; }
+.markdown a { color: var(--color-sky-700); text-decoration: underline; }
+.markdown code { background: var(--color-stone-100); padding: 0 0.25em; border-radius: 0.2em; font-size: 0.9em; }
+.markdown pre { background: var(--color-stone-100); padding: 0.5em; border-radius: 0.25em; overflow-x: auto; }
+.markdown h1, .markdown h2, .markdown h3 { font-weight: 600; }
+.markdown blockquote { border-left: 3px solid var(--color-stone-300); padding-left: 0.75em; color: var(--color-stone-600); }
