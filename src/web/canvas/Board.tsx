@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ControlButton,
   Controls,
+  MarkerType,
   ReactFlow,
   useNodesState,
   useReactFlow,
+  type Edge,
+  type Node,
   type NodeTypes,
 } from "@xyflow/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,8 +24,11 @@ import {
 } from "../../shared/board";
 import { QuadrantLayer } from "./QuadrantLayer";
 import { StickyNode, type StickyNodeType } from "./StickyNode";
+import { GhostNode, type GhostNodeType } from "./GhostNode";
+import { EMPTY_PREVIEW, type BoardPreview } from "../inbox/preview";
 
-const nodeTypes: NodeTypes = { sticky: StickyNode };
+const nodeTypes: NodeTypes = { sticky: StickyNode, ghost: GhostNode };
+type BoardNode = StickyNodeType | GhostNodeType;
 const DRAFT_ID = "draft";
 const BOARD_BOUNDS = { x: 0, y: 0, width: 2 * QUADRANT_WIDTH, height: 2 * QUADRANT_HEIGHT };
 
@@ -30,15 +36,17 @@ interface BoardProps {
   selectedId: number | null;
   onSelect: (id: number | null) => void;
   onCompleted: (id: number, summary: string) => void;
+  /** Proposal preview from the inbox (ghost stickies, arrows, highlights). */
+  preview?: BoardPreview;
 }
 
-export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
+export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVIEW }: BoardProps) {
   const queryClient = useQueryClient();
   const { screenToFlowPosition, fitBounds } = useReactFlow();
   const board = useQuery({ queryKey: keys.board, queryFn: api.board });
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [nodes, setNodes, onNodesChange] = useNodesState<StickyNodeType>([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>([]);
 
   const updateCache = useCallback(
     (fn: (stickies: StickyDto[]) => StickyDto[]) =>
@@ -115,8 +123,19 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
   const stickies = board.data?.stickies;
 
   // Rebuild nodes whenever server data or the draft changes; React Flow owns positions mid-drag.
-  const builtNodes = useMemo<StickyNodeType[]>(() => {
-    const saved: StickyNodeType[] = (stickies ?? []).map((s) => ({
+  const builtNodes = useMemo<BoardNode[]>(() => {
+    const highlighted = new Set(preview.highlightIds);
+    const ghosts: GhostNodeType[] = preview.ghosts.map((g) => ({
+      id: g.id,
+      type: "ghost",
+      position: { x: g.x, y: g.y },
+      data: { summary: g.summary, label: g.label },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: 10,
+    }));
+    const saved: BoardNode[] = (stickies ?? []).map((s) => ({
       id: String(s.id),
       type: "sticky",
       position: { x: s.x, y: s.y },
@@ -126,6 +145,7 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
         project: s.project,
         sourceCount: s.sourceCount,
         active: s.id === selectedId,
+        highlight: highlighted.has(s.id),
         onCommit: (summary) => rename.mutate({ id: s.id, summary }),
         onCancel: () => {},
         onComplete: () => complete.mutate(s.id),
@@ -134,9 +154,10 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
         },
       },
     }));
-    if (!draft) return saved;
+    if (!draft) return [...saved, ...ghosts];
     return [
       ...saved,
+      ...ghosts,
       {
         id: DRAFT_ID,
         type: "sticky",
@@ -154,9 +175,49 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
       },
     ];
     // mutate functions are stable; depending on the mutation objects would rebuild nodes (and reset drags) on every status change.
-  }, [stickies, draft, selectedId]);
+  }, [stickies, draft, selectedId, preview]);
+
+  const edges = useMemo<Edge[]>(
+    () =>
+      preview.edges.map((e) => ({
+        ...e,
+        animated: true,
+        style: { stroke: "#0284c7", strokeWidth: 2, strokeDasharray: "6 4" },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#0284c7" },
+        selectable: false,
+      })),
+    [preview],
+  );
 
   useEffect(() => setNodes(builtNodes), [builtNodes, setNodes]);
+
+  // Keep the whole board in view when the canvas is resized (inbox or panel opening), but only
+  // until the user pans or zooms themselves; "Fit board" hands control back to auto-fit.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const userAdjusted = useRef(false);
+  const fitBoard = useCallback(
+    (duration = 0) => {
+      userAdjusted.current = false;
+      void fitBounds(BOARD_BOUNDS, { padding: 0.03, duration });
+    },
+    [fitBounds],
+  );
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!userAdjusted.current) fitBoard();
+      }, 50);
+    });
+    observer.observe(el);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [fitBoard]);
 
   const onPaneDoubleClick = (e: React.MouseEvent) => {
     if (!(e.target instanceof Element) || !e.target.classList.contains("react-flow__pane")) return;
@@ -173,15 +234,16 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
   }
 
   return (
-    <div className="w-full h-full relative" onDoubleClick={onPaneDoubleClick}>
+    <div ref={containerRef} className="w-full h-full relative" onDoubleClick={onPaneDoubleClick}>
       <ReactFlow
         nodes={nodes}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
-        onNodeClick={(_, node) => node.id !== DRAFT_ID && onSelect(Number(node.id))}
+        edges={edges}
+        onNodeClick={(_, node) => node.type === "sticky" && node.id !== DRAFT_ID && onSelect(Number(node.id))}
         onPaneClick={() => onSelect(null)}
-        onNodeDragStop={(_, node) => {
-          if (node.id === DRAFT_ID) return;
+        onNodeDragStop={(_, node: Node) => {
+          if (node.id === DRAFT_ID || node.type === "ghost") return;
           const saved = stickies?.find((s) => String(s.id) === node.id);
           if (saved && saved.x === node.position.x && saved.y === node.position.y) return;
           if (!quadrantAtSticky(node.position.x, node.position.y)) {
@@ -191,7 +253,11 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
           }
           move.mutate({ id: Number(node.id), x: node.position.x, y: node.position.y });
         }}
-        onInit={(flow) => void flow.fitBounds(BOARD_BOUNDS, { padding: 0.03 })}
+        onInit={() => fitBoard()}
+        onMoveStart={(event) => {
+          // Only user gestures carry an event; programmatic fits don't.
+          if (event) userAdjusted.current = true;
+        }}
         zoomOnDoubleClick={false}
         deleteKeyCode={null}
         nodesConnectable={false}
@@ -200,7 +266,7 @@ export function Board({ selectedId, onSelect, onCompleted }: BoardProps) {
       >
         <QuadrantLayer />
         <Controls showInteractive={false} showFitView={false}>
-          <ControlButton title="Fit board" aria-label="Fit board" onClick={() => void fitBounds(BOARD_BOUNDS, { padding: 0.03, duration: 200 })}>
+          <ControlButton title="Fit board" aria-label="Fit board" onClick={() => fitBoard(200)}>
             ⤢
           </ControlButton>
         </Controls>

@@ -1,10 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Board } from "./canvas/Board";
 import { ArchiveView } from "./archive/ArchiveView";
 import { AboutView, useReportTimeZone } from "./about/AboutView";
 import { DetailPanel } from "./panels/DetailPanel";
+import { InboxPanel } from "./inbox/InboxPanel";
+import { EMPTY_PREVIEW, type BoardPreview } from "./inbox/preview";
 import { api } from "./api";
 import { keys, useRefreshAll } from "./queries";
 import { DEFAULT_THRESHOLD } from "../shared/board";
@@ -35,6 +37,29 @@ function Shell() {
   const refresh = useRefreshAll();
   const threshold = board.data?.threshold ?? DEFAULT_THRESHOLD;
   useReportTimeZone();
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [preview, setPreview] = useState<BoardPreview>(EMPTY_PREVIEW);
+  // Claude writes proposals from outside the app, so poll the count.
+  const count = useQuery({ queryKey: keys.proposalCount, queryFn: api.proposalCount, refetchInterval: 10_000 });
+  const pending = count.data?.pending ?? 0;
+
+  // Open the inbox on first load when something is waiting.
+  const [autoOpened, setAutoOpened] = useState(false);
+  useEffect(() => {
+    if (!autoOpened && count.data) {
+      setAutoOpened(true);
+      if (count.data.pending > 0) setInboxOpen(true);
+    }
+  }, [autoOpened, count.data]);
+
+  useEffect(() => {
+    document.title = pending > 0 ? `(${pending}) Dwhite` : "Dwhite";
+  }, [pending]);
+
+  const closeInbox = useCallback(() => {
+    setInboxOpen(false);
+    setPreview(EMPTY_PREVIEW);
+  }, []);
 
   const onCompleted = useCallback((id: number, summary: string) => setUndo({ id, summary }), []);
   const closePanel = useCallback(() => setSelectedId(null), []);
@@ -69,15 +94,42 @@ function Shell() {
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          aria-pressed={inboxOpen && view === "board"}
+          aria-label={`Inbox, ${pending} pending`}
+          className={`ml-2 flex items-center gap-1.5 rounded px-3 py-1 text-sm ${
+            inboxOpen && view === "board" ? "bg-sky-600 text-white" : "hover:bg-stone-100"
+          }`}
+          onClick={() => {
+            if (view !== "board") {
+              switchView("board");
+              setInboxOpen(true);
+            } else if (inboxOpen) closeInbox();
+            else setInboxOpen(true);
+          }}
+        >
+          Inbox
+          {pending > 0 && (
+            <span data-testid="inbox-count" className="min-w-5 rounded-full bg-rose-600 px-1.5 text-center text-xs font-semibold leading-5 text-white">
+              {pending}
+            </span>
+          )}
+        </button>
         {view === "board" && (
-          <span className="text-sm text-stone-500 hidden md:inline">
+          <span className="text-sm text-stone-500 hidden lg:inline">
             Double-click a quadrant to add a sticky · click a sticky for details
           </span>
         )}
       </header>
       <div className="flex-1 min-h-0 flex">
+        {view === "board" && inboxOpen && board.data && (
+          <InboxPanel stickies={board.data.stickies} threshold={threshold} onPreview={setPreview} onClose={closeInbox} />
+        )}
         <main className="flex-1 min-w-0">
-          {view === "board" && <Board selectedId={selectedId} onSelect={setSelectedId} onCompleted={onCompleted} />}
+          {view === "board" && (
+            <Board selectedId={selectedId} onSelect={setSelectedId} onCompleted={onCompleted} preview={inboxOpen ? preview : EMPTY_PREVIEW} />
+          )}
           {view === "archive" && <ArchiveView selectedId={selectedId} onSelect={setSelectedId} />}
           {view === "about" && <AboutView />}
         </main>

@@ -9,6 +9,7 @@ import type {
   UpdateProfileInput,
   UpdateStickyInput,
 } from "../shared/api";
+import type { ApplyResult, BatchDto, ProposalEdits } from "../shared/proposals";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -35,6 +36,12 @@ export const api = {
   detail: (id: number) => request<StickyDetailDto>("GET", `/api/stickies/${id}`),
   projects: () => request<string[]>("GET", "/api/projects"),
   profile: () => request<ProfileDto>("GET", "/api/profile"),
+  proposals: () => request<BatchDto[]>("GET", "/api/proposals"),
+  proposalCount: () => request<{ pending: number }>("GET", "/api/proposals/count"),
+  acceptProposal: (id: number, edits?: ProposalEdits, force?: boolean) =>
+    request<ApplyResult>("POST", `/api/proposals/${id}/accept`, { edits, force }),
+  rejectProposal: (id: number, reason?: string) =>
+    request<ApplyResult>("POST", `/api/proposals/${id}/reject`, { reason }),
   saveProfile: (p: UpdateProfileInput) => request<ProfileDto>("PUT", "/api/profile", p),
   archive: (f: ArchiveFilters) => {
     const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));

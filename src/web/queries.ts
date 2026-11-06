@@ -7,6 +7,8 @@ export const keys = {
   archive: ["archive"] as const,
   projects: ["projects"] as const,
   profile: ["profile"] as const,
+  proposals: ["proposals"] as const,
+  proposalCount: ["proposals", "count"] as const,
 };
 
 /** After any sticky change, refresh everything that might show it. */
@@ -17,6 +19,7 @@ export function useRefreshAll() {
       void qc.invalidateQueries({ queryKey: keys.board });
       void qc.invalidateQueries({ queryKey: keys.archive });
       void qc.invalidateQueries({ queryKey: keys.projects });
+      void qc.invalidateQueries({ queryKey: keys.proposals });
       if (id !== undefined) void qc.invalidateQueries({ queryKey: keys.detail(id) });
     },
     [qc],

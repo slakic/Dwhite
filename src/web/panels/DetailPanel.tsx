@@ -6,6 +6,7 @@ import { keys, useRefreshAll } from "../queries";
 import { SOURCE_LABELS, dateTimeLabel, deadlineLabel, describeActivity } from "../format";
 import type { StickyDetailDto, UpdateStickyInput } from "../../shared/api";
 import { MAX_SUMMARY_LENGTH, quadrantInfo, quadrantOf } from "../../shared/board";
+import { ScoreRow } from "../components/ScoreRow";
 
 interface Props {
   id: number;
@@ -286,42 +287,6 @@ function PanelBody({
         </ol>
       </Field>
     </>
-  );
-}
-
-function ScoreRow(props: {
-  label: string;
-  value: number;
-  threshold: number;
-  disabled: boolean;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2 mb-1.5" role="group" aria-label={props.label}>
-      <span className="w-24 text-sm text-stone-600">{props.label}</span>
-      {[1, 2, 3, 4, 5].map((n) => {
-        const active = n === props.value;
-        const high = n >= props.threshold;
-        return (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={active}
-            disabled={props.disabled}
-            className={`w-8 h-8 rounded text-sm border ${
-              active
-                ? high
-                  ? "bg-rose-600 border-rose-600 text-white"
-                  : "bg-stone-700 border-stone-700 text-white"
-                : "border-stone-300 text-stone-600 hover:bg-stone-100"
-            } disabled:opacity-60`}
-            onClick={() => !active && props.onChange(n)}
-          >
-            {n}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

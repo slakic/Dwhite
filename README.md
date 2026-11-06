@@ -54,7 +54,7 @@ Tools:
 - Read: `get_context`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`, `find_by_source`, `list_proposals`.
 - Proposals (change nothing until accepted): `submit_proposals`, `apply_proposals` (only for ids you approve in the chat), `reject_proposals`.
 
-Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest where it belongs: …"*. Until the inbox UI arrives (M6), approve proposals in the chat ("apply 1 and 3").
+Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest where it belongs: …"*. Review proposals either in the chat ("apply 1 and 3") or in Dwhite's **Inbox** (header button with a count; it opens by itself when something is waiting). Hover or select a proposal to see it on the board: a dashed ghost where a new or moved sticky will land, a blue outline on stickies it changes. Accept, Edit (then "Save & accept") or Reject each one; "Accept all" skips questions, warnings and stickies that changed since they were proposed.
 
 Duplicates: every proposed source gets a normalized key (Slack: channel + thread root, so replies match their thread; YouTrack issue id; Gmail thread id; tl;dv meeting + item text). A key can belong to only one sticky; Claude is told to check `find_by_source` and `search_stickies` first, and Dwhite flags or blocks anything that slips through.
 

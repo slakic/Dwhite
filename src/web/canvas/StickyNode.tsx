@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Node, NodeProps } from "@xyflow/react";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { MAX_SUMMARY_LENGTH, STICKY_HEIGHT, STICKY_WIDTH } from "../../shared/board";
 import { deadlineLabel } from "../format";
 
@@ -10,6 +10,8 @@ export interface StickyData extends Record<string, unknown> {
   sourceCount?: number;
   /** Open in the detail panel. */
   active?: boolean;
+  /** Affected by the proposal being previewed in the inbox. */
+  highlight?: boolean;
   /** True for a sticky being typed that is not saved yet. */
   draft?: boolean;
   onCommit: (summary: string) => void;
@@ -19,6 +21,8 @@ export interface StickyData extends Record<string, unknown> {
 }
 
 export type StickyNodeType = Node<StickyData, "sticky">;
+
+const hiddenHandle = { opacity: 0, pointerEvents: "none" as const };
 
 const TONES = {
   overdue: "bg-red-600 text-white",
@@ -72,14 +76,17 @@ export function StickyNode({ data }: NodeProps<StickyNodeType>) {
       data-testid="sticky"
       data-summary={data.summary}
       className={`group relative flex flex-col rounded-sm bg-yellow-200 shadow-md p-3 text-stone-900 ${
-        data.active ? "ring-2 ring-stone-700" : ""
+        data.highlight ? "ring-4 ring-sky-500" : data.active ? "ring-2 ring-stone-700" : ""
       }`}
+      data-highlight={data.highlight ? "true" : undefined}
       style={{ width: STICKY_WIDTH, height: STICKY_HEIGHT }}
       onDoubleClick={(e) => {
         e.stopPropagation();
         setEditing(true);
       }}
     >
+      <Handle type="source" position={Position.Right} isConnectable={false} style={hiddenHandle} />
+      <Handle type="target" position={Position.Left} isConnectable={false} style={hiddenHandle} />
       {editing ? (
         <textarea
           ref={inputRef}
