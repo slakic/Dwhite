@@ -7,6 +7,8 @@ import { AboutView, useReportTimeZone } from "./about/AboutView";
 import { DetailPanel } from "./panels/DetailPanel";
 import { InboxPanel } from "./inbox/InboxPanel";
 import { WhatsNew } from "./header/WhatsNew";
+import { TodayStrip } from "./today/TodayStrip";
+import { ReviewsView } from "./reviews/ReviewsView";
 import { EMPTY_PREVIEW, type BoardPreview } from "./inbox/preview";
 import { api } from "./api";
 import { keys, useRefreshAll } from "./queries";
@@ -16,9 +18,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 
-type View = "board" | "archive" | "about";
+type View = "board" | "archive" | "reviews" | "about";
 
-const VIEW_LABELS: Record<View, string> = { board: "Board", archive: "Archive", about: "About me" };
+const VIEW_LABELS: Record<View, string> = { board: "Board", archive: "Archive", reviews: "Reviews", about: "About me" };
 
 export function App() {
   return (
@@ -83,7 +85,7 @@ function Shell() {
       <header className="flex items-center gap-4 px-4 h-11 bg-white border-b border-stone-300 shrink-0">
         <h1 className="font-semibold">Dwhite</h1>
         <nav className="flex gap-1" aria-label="Views">
-          {(["board", "archive", "about"] as const).map((v) => (
+          {(["board", "archive", "reviews", "about"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -130,8 +132,14 @@ function Shell() {
         )}
         <main className="flex-1 min-w-0">
           {view === "board" && (
-            <Board selectedId={selectedId} onSelect={setSelectedId} onCompleted={onCompleted} preview={inboxOpen ? preview : EMPTY_PREVIEW} />
+            <div className="flex h-full flex-col">
+              <TodayStrip onSelect={setSelectedId} />
+              <div className="min-h-0 flex-1">
+                <Board selectedId={selectedId} onSelect={setSelectedId} onCompleted={onCompleted} preview={inboxOpen ? preview : EMPTY_PREVIEW} />
+              </div>
+            </div>
           )}
+          {view === "reviews" && <ReviewsView />}
           {view === "archive" && <ArchiveView selectedId={selectedId} onSelect={setSelectedId} />}
           {view === "about" && <AboutView />}
         </main>

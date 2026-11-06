@@ -26,12 +26,14 @@ import {
   moveStickyInput,
   updateProfileInput,
   scanPromptQuery,
+  setFocusInput,
   updateStickyInput,
 } from "../shared/api.js";
 import { getProfile, updateProfile } from "../domain/profile.js";
 import { acceptProposal, listProposals, pendingCount, rejectProposal } from "../domain/proposals.js";
 import { acceptInput, rejectInput } from "../shared/proposals.js";
-import { buildScanPrompt } from "../domain/prompts.js";
+import { buildEndOfDayPrompt, buildReviewTodayPrompt, buildScanPrompt } from "../domain/prompts.js";
+import { getToday, listDailyReviews, setFocus } from "../domain/today.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -120,6 +122,22 @@ export function createApp(db: Db) {
   app.get("/api/prompts/scan", (c) => {
     const q = parseQuery(c, scanPromptQuery);
     return c.json({ text: buildScanPrompt(db, currentUserId(), q) });
+  });
+
+  app.get("/api/prompts/review-today", (c) => c.json({ text: buildReviewTodayPrompt() }));
+
+  app.get("/api/prompts/end-of-day", (c) => {
+    const q = parseQuery(c, scanPromptQuery);
+    return c.json({ text: buildEndOfDayPrompt({ sources: q.sources }) });
+  });
+
+  app.get("/api/today", (c) => c.json(getToday(db, currentUserId())));
+
+  app.get("/api/reviews", (c) => c.json(listDailyReviews(db, currentUserId())));
+
+  app.put("/api/stickies/:id/focus", async (c) => {
+    const input = await parseBody(c, setFocusInput);
+    return c.json(setFocus(db, currentUserId(), parseId(c), input.date));
   });
 
   app.get("/api/proposals/count", (c) => c.json({ pending: pendingCount(db, currentUserId()) }));

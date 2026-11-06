@@ -2,6 +2,8 @@ import type {
   ApiError,
   ArchiveItemDto,
   BoardDto,
+  DailyReviewDto,
+  TodayDto,
   ProfileDto,
   SourceDto,
   StickyDetailDto,
@@ -37,6 +39,11 @@ export const api = {
   projects: () => request<string[]>("GET", "/api/projects"),
   profile: () => request<ProfileDto>("GET", "/api/profile"),
   proposals: () => request<BatchDto[]>("GET", "/api/proposals"),
+  today: () => request<TodayDto>("GET", "/api/today"),
+  reviews: () => request<DailyReviewDto[]>("GET", "/api/reviews"),
+  setFocus: (id: number, date: string | null) => request<StickyDto>("PUT", `/api/stickies/${id}/focus`, { date }),
+  reviewTodayPrompt: () => request<{ text: string }>("GET", "/api/prompts/review-today"),
+  endOfDayPrompt: () => request<{ text: string }>("GET", "/api/prompts/end-of-day"),
   scanPrompt: (o: { sources?: string[]; project?: string }) => {
     const qs = new URLSearchParams();
     if (o.sources?.length) qs.set("sources", o.sources.join(","));

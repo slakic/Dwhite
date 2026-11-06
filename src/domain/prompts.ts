@@ -96,3 +96,32 @@ ${text}
 
 Call Dwhite get_context first. Check search_stickies (and find_by_source if there is a link) so you don't duplicate a sticky: propose an "update" if it adds to an existing one. Otherwise propose a "create" with a summary under 80 characters, urgency and importance 1-5 based on my About me, a one-sentence rationale and any deadline or project you can see. If it contains several tasks, propose each one. Ask a "question" proposal if something important is unclear. Submit in one submit_proposals call, show me a numbered list, and apply only what I approve.`;
 }
+
+/** Morning: a realistic plan for today. */
+export function buildReviewTodayPrompt(): string {
+  return `Review my priorities for today in Dwhite.
+
+1. Call Dwhite get_context, then get_today (focus, deadlines, neglected stickies, yesterday's review) and list_stickies for the Do and Schedule quadrants. If a calendar connector is available, look at today's meetings to judge how much focus time I have.
+2. Tell me in a few lines what matters most today and whether my focus list is realistic for the time I have.
+3. Propose changes, don't make them: a "set_focus" for today if the focus list is missing or unrealistic (at most focusLimit stickies), "move" for stickies whose urgency changed (deadlines today or tomorrow, overdue items), and for neglected stickies suggest finishing, rescoring or eliminating them.
+4. Submit the proposals in ONE submit_proposals call and show me a numbered list. Apply only what I approve.
+
+Read-only for my tools: never send, post, edit or create anything in other connectors.`;
+}
+
+/** Evening: honest summary in two labeled parts, plus tomorrow's focus as a proposal. */
+export function buildEndOfDayPrompt(opts: { sources?: ScanTarget[] } = {}): string {
+  const look = opts.sources?.length
+    ? `3. Then look at ${opts.sources.map((s) => SOURCE_NAMES[s]).join(", ")} for what I did today outside Dwhite (replies sent, issues closed, meetings held). Report it separately as "Seen in your tools (inferred)". Never treat it as proof a sticky is done: if something looks finished, propose "complete" with the evidence.`
+    : `3. Don't read other tools unless I ask; if you do, report what you find separately as "Seen in your tools (inferred)".`;
+  return `Summarize my day and suggest tomorrow's top priorities in Dwhite.
+
+1. Call Dwhite get_context, then get_today and get_activity for today.
+2. Write the summary's first part, "Recorded in Dwhite", strictly from get_activity: stickies completed, created, rescored or moved, merged, and which of today's focus stickies were done or not. Don't add anything that isn't in the activity log.
+${look}
+4. Plan tomorrow: propose ONE "set_focus" for tomorrow's date with at most focusLimit stickies, considering unfinished focus items, deadlines, importance from my About me and, if a calendar is available, how busy tomorrow is. Add "move" proposals for stickies whose deadlines make them urgent.
+5. Submit the proposals in ONE submit_proposals call, then call save_daily_review for today with the summary in Markdown: "## Recorded in Dwhite", "## Seen in your tools (inferred)" (only if you looked), "## Tomorrow" (the proposed focus and why).
+6. Show me the summary and the numbered proposals. Apply only what I approve.
+
+Read-only for my tools: never send, post, edit or create anything in other connectors.`;
+}

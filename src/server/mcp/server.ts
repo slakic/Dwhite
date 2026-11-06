@@ -19,8 +19,9 @@ import {
   takeAnsweredQuestions,
 } from "../../domain/proposals.js";
 import { SCANNABLE_SOURCES, batchInput, proposalEdits, proposalInput } from "../../shared/proposals.js";
-import { buildAddInfoPrompt, buildScanPrompt } from "../../domain/prompts.js";
-import { scanPromptQuery } from "../../shared/api.js";
+import { buildAddInfoPrompt, buildEndOfDayPrompt, buildReviewTodayPrompt, buildScanPrompt } from "../../domain/prompts.js";
+import { getToday, saveDailyReview } from "../../domain/today.js";
+import { MAX_REVIEW_LENGTH, scanPromptQuery } from "../../shared/api.js";
 import type { StickyDto } from "../../shared/api.js";
 import { QUADRANTS, quadrantOf, type Quadrant } from "../../shared/board.js";
 
@@ -334,6 +335,68 @@ Each proposal is validated on its own; failures are reported per index. Older pe
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     ({ ids, reason }) => run(() => ({ results: ids.map((id) => rejectProposal(db, userId, id, { reason, via: "chat" })) })),
+  );
+
+  server.registerTool(
+    "get_today",
+    {
+      title: "Get today",
+      description:
+        "The user's day at a glance: today's focus stickies (done or not), deadlines within 3 days or overdue, neglected stickies, pending proposals and the latest previous daily review.",
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    () =>
+      run(() => {
+        const t = getToday(db, userId);
+        const threshold = getThreshold(db, userId);
+        return {
+          ...t,
+          focus: t.focus.map((s) => brief(s, threshold)),
+          deadlines: t.deadlines.map((s) => brief(s, threshold)),
+          neglected: t.neglected.map((s) => brief(s, threshold)),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "save_daily_review",
+    {
+      title: "Save daily review",
+      description:
+        "Saves the end-of-day summary (Markdown) for a local day, replacing an earlier one for the same day. It does not change the board; tomorrow's focus is a set_focus proposal.",
+      inputSchema: {
+        date: isoDay.optional().describe("Local day, default today."),
+        summaryMarkdown: z.string().min(1).max(MAX_REVIEW_LENGTH),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ date, summaryMarkdown }) => run(() => saveDailyReview(db, userId, date ?? today(), summaryMarkdown)),
+  );
+
+  server.registerPrompt(
+    "review_today",
+    { title: "Dwhite: review today", description: "Morning check of today's priorities and focus." },
+    () => ({ messages: [{ role: "user", content: { type: "text", text: buildReviewTodayPrompt() } }] }),
+  );
+
+  server.registerPrompt(
+    "end_of_day",
+    {
+      title: "Dwhite: end of day",
+      description: "Summarize the day and propose tomorrow's focus.",
+      argsSchema: {
+        sources: z.string().optional().describe("Tools to check for activity outside Dwhite, e.g. slack,youtrack. Default: none."),
+      },
+    },
+    (args) => {
+      const parsed = scanPromptQuery.safeParse({ sources: args.sources });
+      return {
+        messages: [
+          { role: "user", content: { type: "text", text: buildEndOfDayPrompt({ sources: parsed.success ? parsed.data.sources : undefined }) } },
+        ],
+      };
+    },
   );
 
   server.registerPrompt(

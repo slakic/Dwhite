@@ -29,6 +29,13 @@
       "when": 1793975204686,
       "tag": "0003_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793978675580,
+      "tag": "0004_daily_reviews",
+      "breakpoints": true
     }
   ]
 }

@@ -38,6 +38,8 @@ export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
     onError,
   });
   const reopen = useMutation({ mutationFn: () => api.reopen(id), onSuccess, onError });
+  const today = useQuery({ queryKey: keys.today, queryFn: api.today });
+  const focus = useMutation({ mutationFn: (date: string | null) => api.setFocus(id, date), onSuccess, onError });
   const remove = useMutation({
     mutationFn: () => api.remove(id),
     onSuccess: () => {
@@ -88,13 +90,40 @@ export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
       {detail.data && (
         <div className="flex items-center gap-2 px-4 py-3 border-t border-stone-200 shrink-0">
           {detail.data.sticky.status === "open" ? (
-            <button
-              type="button"
-              className="rounded bg-emerald-600 text-white px-3 py-1.5 text-sm hover:bg-emerald-700"
-              onClick={() => complete.mutate()}
-            >
-              ✓ Mark done
-            </button>
+            <>
+              <button
+                type="button"
+                className="rounded bg-emerald-600 text-white px-3 py-1.5 text-sm hover:bg-emerald-700"
+                onClick={() => complete.mutate()}
+              >
+                ✓ Mark done
+              </button>
+              {today.data &&
+                (detail.data.sticky.focusDate === today.data.date ? (
+                  <button
+                    type="button"
+                    aria-pressed="true"
+                    className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-sm text-rose-800 hover:bg-rose-100"
+                    onClick={() => focus.mutate(null)}
+                  >
+                    ★ In today's focus
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-pressed="false"
+                    className="rounded border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100"
+                    title={
+                      today.data.focus.filter((s) => s.status === "open").length >= today.data.focusLimit
+                        ? `You already have ${today.data.focusLimit} focus stickies today`
+                        : undefined
+                    }
+                    onClick={() => focus.mutate(today.data!.date)}
+                  >
+                    ☆ Focus today
+                  </button>
+                ))}
+            </>
           ) : (
             <button
               type="button"

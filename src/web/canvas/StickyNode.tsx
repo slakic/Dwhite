@@ -12,6 +12,8 @@ export interface StickyData extends Record<string, unknown> {
   active?: boolean;
   /** Affected by the proposal being previewed in the inbox. */
   highlight?: boolean;
+  /** In today's focus. */
+  focus?: boolean;
   /** True for a sticky being typed that is not saved yet. */
   draft?: boolean;
   onCommit: (summary: string) => void;
@@ -69,7 +71,7 @@ export function StickyNode({ data }: NodeProps<StickyNodeType>) {
   };
 
   const deadline = data.deadline ? deadlineLabel(data.deadline) : null;
-  const hasBadges = Boolean(deadline || data.project || data.sourceCount);
+  const hasBadges = Boolean(data.focus || deadline || data.project || data.sourceCount);
 
   return (
     <div
@@ -113,6 +115,11 @@ export function StickyNode({ data }: NodeProps<StickyNodeType>) {
           </p>
           {hasBadges && (
             <div className="mt-auto flex items-center gap-1 text-xs leading-none min-w-0">
+              {data.focus && (
+                <span data-testid="focus-badge" className="shrink-0 rounded bg-rose-600 px-1.5 py-1 text-white" title="In today's focus">
+                  ★ Focus
+                </span>
+              )}
               {deadline && (
                 <span className={`shrink-0 rounded px-1.5 py-1 ${TONES[deadline.tone]}`} title={`Deadline ${data.deadline}`}>
                   {deadline.text}

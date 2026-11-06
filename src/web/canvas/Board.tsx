@@ -44,6 +44,8 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
   const queryClient = useQueryClient();
   const { screenToFlowPosition, fitBounds } = useReactFlow();
   const board = useQuery({ queryKey: keys.board, queryFn: api.board });
+  const today = useQuery({ queryKey: keys.today, queryFn: api.today });
+  const todayDate = today.data?.date;
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>([]);
@@ -105,6 +107,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
     onSuccess: (s) => {
       updateCache((all) => all.filter((x) => x.id !== s.id));
       void queryClient.invalidateQueries({ queryKey: keys.archive });
+      void queryClient.invalidateQueries({ queryKey: keys.today });
       if (selectedId === s.id) onSelect(null);
       onCompleted(s.id, s.summary);
     },
@@ -146,6 +149,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
         sourceCount: s.sourceCount,
         active: s.id === selectedId,
         highlight: highlighted.has(s.id),
+        focus: Boolean(todayDate && s.focusDate === todayDate),
         onCommit: (summary) => rename.mutate({ id: s.id, summary }),
         onCancel: () => {},
         onComplete: () => complete.mutate(s.id),
@@ -175,7 +179,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
       },
     ];
     // mutate functions are stable; depending on the mutation objects would rebuild nodes (and reset drags) on every status change.
-  }, [stickies, draft, selectedId, preview]);
+  }, [stickies, draft, selectedId, preview, todayDate]);
 
   const edges = useMemo<Edge[]>(
     () =>

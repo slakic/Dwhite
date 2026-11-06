@@ -176,3 +176,19 @@ export const scanState = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.source] })],
 );
+
+/** End-of-day summary written by Claude (one per local day; saving again replaces it). */
+export const dailyReviews = sqliteTable(
+  "daily_reviews",
+  {
+    id: integer("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    date: text("date").notNull(),
+    summaryMarkdown: text("summary_markdown").notNull(),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [uniqueIndex("daily_reviews_user_date_idx").on(t.userId, t.date)],
+);

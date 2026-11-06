@@ -48,12 +48,12 @@ async function tool<T = Record<string, unknown>>(name: string, args: Record<stri
 }
 
 describe("MCP server", () => {
-  it("only the proposal tools write, none destructively, and instructions forbid external writes", async () => {
+  it("only the proposal and review tools write, none destructively, and instructions forbid external writes", async () => {
     const { tools } = await client.listTools();
     const writers = tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name);
-    expect(writers.sort()).toEqual(["apply_proposals", "reject_proposals", "submit_proposals"]);
+    expect(writers.sort()).toEqual(["apply_proposals", "reject_proposals", "save_daily_review", "submit_proposals"]);
     expect(tools.every((t) => t.annotations?.destructiveHint === false)).toBe(true);
-    expect(tools).toHaveLength(10);
+    expect(tools).toHaveLength(12);
     expect(client.getInstructions()).toMatch(/never writes to external tools/i);
     expect(client.getInstructions()).toMatch(/explicitly approved/i);
   });

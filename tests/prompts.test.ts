@@ -79,14 +79,14 @@ describe("REST", () => {
 });
 
 describe("MCP prompts", () => {
-  it("lists scan and add_info and renders them", async () => {
+  it("lists the prompts and renders scan and add_info", async () => {
     const [c, s] = InMemoryTransport.createLinkedPair();
     await createMcpServer(db).connect(s);
     const client = new Client({ name: "t", version: "1" });
     await client.connect(c);
 
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(["add_info", "scan"]);
+    expect(prompts.map((p) => p.name).sort()).toEqual(["add_info", "end_of_day", "review_today", "scan"]);
 
     const scanned = await client.getPrompt({ name: "scan", arguments: { sources: "youtrack", project: "Atlas" } });
     const text = (scanned.messages[0]!.content as { text: string }).text;

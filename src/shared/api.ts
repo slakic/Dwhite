@@ -147,3 +147,30 @@ export interface ProfileDto {
   /** Sources the "What's new" scan covers by default. */
   scanSources: ScanTarget[];
 }
+
+export const setFocusInput = z.object({ date: isoDate.nullable() });
+export const MAX_REVIEW_LENGTH = 20_000;
+
+export interface DailyReviewDto {
+  date: string;
+  summaryMarkdown: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TodayDto {
+  /** Today in the user's time zone (YYYY-MM-DD). */
+  date: string;
+  timezone: string;
+  focusLimit: number;
+  neglectedDays: number;
+  /** Focus stickies for today, open ones first; done ones show progress. */
+  focus: StickyDto[];
+  /** Open stickies due within 3 days or overdue, soonest first. */
+  deadlines: StickyDto[];
+  /** Open stickies not touched for neglectedDays, oldest first. */
+  neglected: StickyDto[];
+  pendingProposals: number;
+  /** The most recent review before today (usually yesterday's). */
+  lastReview: DailyReviewDto | null;
+}

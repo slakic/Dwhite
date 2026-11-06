@@ -239,6 +239,7 @@ Notes from building it: the request text lives in one place (`src/domain/prompts
 **M8 — Daily loop**
 Scope: Today strip (focus, deadlines, neglected, inbox), `save_daily_review`, `review_today` and `end_of_day` prompts, daily review history page.
 Checks: spec acceptance 8 and 9; neglected list matches `last_touched_at` rule.
+Notes from building it: the Today data is computed in one place (`getToday`) and served to the strip, `GET /api/today` and the MCP tool `get_today`. Focus can also be set by hand from the detail panel; like accepted focus proposals it doesn't count as an edit, so it never makes other proposals stale. One review per local day; saving again replaces it. Acceptance 8 relies on the end-of-day prompt telling Claude to build "Recorded in Dwhite" only from `get_activity` and to label tool activity as inferred; Dwhite can't verify Claude's wording, so the Reviews page is where to spot-check it.
 
 Later milestones follow roadmap Phases 5–9 (tl;dv rules → other sources → headless runner spike → deploy → multi-user).
 

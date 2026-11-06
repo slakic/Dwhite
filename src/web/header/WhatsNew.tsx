@@ -4,18 +4,7 @@ import { api } from "../api";
 import { keys } from "../queries";
 import { SCAN_TARGETS, type ScanTarget } from "../../shared/api";
 import { SOURCE_LABELS } from "../format";
-
-async function copyText(text: string, fallback: HTMLTextAreaElement | null): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Clipboard API can be blocked (e.g. page not focused): fall back to selecting the text.
-    if (!fallback) return false;
-    fallback.select();
-    return document.execCommand("copy");
-  }
-}
+import { copyText } from "../clipboard";
 
 /**
  * "What's new": copies a ready-made scan request (with each source's last-scanned time) for

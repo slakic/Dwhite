@@ -47,6 +47,12 @@ export function describeActivity(a: ActivityDto): string {
       return `Added link: ${String(d.title ?? "")}`;
     case "source_removed":
       return `Removed link: ${String(d.title ?? "")}`;
+    case "focus_set":
+      return `Focus for ${String(d.date ?? "")}`;
+    case "focus_cleared":
+      return `Removed from focus (${String(d.date ?? "")})`;
+    case "merged":
+      return d.into ? `Merged into #${String(d.into)}` : `Merged in #${String(d.from)} "${String(d.summary ?? "")}"`;
     default:
       return a.type;
   }
