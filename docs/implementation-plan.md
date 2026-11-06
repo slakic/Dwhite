@@ -120,10 +120,10 @@ Source key rules (in `domain/sources.ts`, unit tested):
 
 ## 4. Canvas behavior
 
-- World layout: four fixed quadrant regions drawn as non-draggable background group nodes, each 1600×1000 units; urgent on the left, important on top (Do top-left, Schedule top-right, Delegate bottom-left, Eliminate bottom-right).
+- World layout: four fixed quadrant regions drawn beneath the stickies (React Flow ViewportPortal, pointer-events off so panning and double-click reach the pane), each 1000×640 units; urgent on the left, important on top (Do top-left, Schedule top-right, Delegate bottom-left, Eliminate bottom-right).
 - Stickies are custom React Flow nodes (~200×110): summary, up to three badges. Source icons only, no link text.
 - **Quadrant from scores:** `high = score >= threshold` (default 4).
-- **Drag end:** compute the quadrant under the sticky's center. Same quadrant → save position. New quadrant → adjust the crossing axis (into high: `max(score, 4)`; into low: `min(score, 3)`), save, log `rescored`. Dropped outside all quadrants → snap back.
+- **Drag end:** compute the quadrant under the sticky's center. Same quadrant → save position. New quadrant → adjust the crossing axis (into high: `max(score, 4)`; into low: `min(score, 3)`), save, log `rescored`. Dropped outside all quadrants → snap back. The server clamps every saved position so the whole sticky lies inside its quadrant.
 - **Score edit in panel:** if the quadrant changes, place the sticky at the first free slot (simple grid scan) in the new quadrant.
 - **Proposal preview:** ghost nodes (50% opacity, dashed border, not draggable) for `create` at an auto-placed free slot; for `move`, a dashed edge from the sticky to a ghost at the target. Shown for the selected/hovered inbox item and, optionally, all pending items in the current batch.
 - Save positions with a 300 ms debounce; optimistic updates via TanStack Query.

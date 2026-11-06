@@ -21,12 +21,19 @@ Requires Node 24.
 ```bash
 npm install
 npm run dev        # API on 127.0.0.1:3001, Vite on 127.0.0.1:5173 (proxies /api)
-npm test           # Vitest
+npm test           # Vitest unit/API tests
+npm run test:e2e   # Playwright smoke test (builds, runs on 127.0.0.1:5199 with data/e2e.db)
 npm run typecheck
 npm run build      # dist/web + dist/server
 ```
 
 Dev data goes to `./data/dwhite.db` (git-ignored).
+
+## Using the board
+
+- Double-click inside a quadrant to add a sticky; type the summary and press Enter (Esc cancels).
+- Drag to rearrange. Crossing into another quadrant changes urgency/importance (scores 4–5 count as high).
+- Double-click a sticky to edit its summary; hover and click × to delete (asks first).
 
 ## Database changes
 

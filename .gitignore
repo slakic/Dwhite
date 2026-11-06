@@ -4,3 +4,5 @@ data/
 backups/
 *.log
 .env
+test-results/
+playwright-report/

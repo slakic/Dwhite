@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { openDb } from "../db/client.js";
 import { createApp } from "./app.js";
 
-const port = Number(process.env.PORT ?? 3001);
-const host = process.env.HOST ?? "127.0.0.1";
+const port = Number(process.env.DWHITE_PORT ?? 3001);
+const host = process.env.DWHITE_HOST ?? "127.0.0.1";
 const dbPath = process.env.DWHITE_DB ?? resolve("data/dwhite.db");
 const webDir = resolve("dist/web");
 

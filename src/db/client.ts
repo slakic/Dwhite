@@ -6,7 +6,9 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "./schema.js";
 
-export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
+/** Anything queries can run against: the database or an open transaction. */
+export type Queryable = BetterSQLite3Database<typeof schema>;
+export type Db = Queryable & { $client: Database.Database };
 
 /** Same relative location from src/db (tsx) and dist/db (compiled). */
 const MIGRATIONS_DIR = fileURLToPath(new URL("../../drizzle", import.meta.url));
