@@ -37,7 +37,7 @@ export const LIVE_POLL_MS = 3_000;
  * Claude changes the board from outside the app (through MCP), so poll a cheap change version
  * and refetch what the app shows only when it moves.
  */
-export function useLiveUpdates(): { pending: number; loaded: boolean } {
+export function useLiveUpdates(): { pending: number; loaded: boolean; appVersion: string | null } {
   const qc = useQueryClient();
   const changes = useQuery({
     queryKey: keys.changes,
@@ -58,5 +58,9 @@ export function useLiveUpdates(): { pending: number; loaded: boolean } {
     lastVersion.current = version;
   }, [version, qc]);
 
-  return { pending: changes.data?.pendingProposals ?? 0, loaded: changes.data !== undefined };
+  return {
+    pending: changes.data?.pendingProposals ?? 0,
+    loaded: changes.data !== undefined,
+    appVersion: changes.data?.appVersion ?? null,
+  };
 }

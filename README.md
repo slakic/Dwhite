@@ -51,7 +51,7 @@ Claude Desktop starts Dwhite's MCP server over stdio in its own short-lived cont
 ```json
 "dwhite": {
   "command": "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe",
-  "args": ["run", "--rm", "-i", "--init", "--network", "none", "--label", "dwhite.role=mcp",
+  "args": ["run", "--rm", "-i", "--init", "--no-healthcheck", "--network", "none", "--label", "dwhite.role=mcp",
            "-v", "dwhite_dwhite-data:/data", "dwhite:local", "node", "dist/server/mcp/stdio.js"]
 }
 ```

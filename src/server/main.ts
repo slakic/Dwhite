@@ -1,18 +1,22 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { backupDirFor, openDb } from "../db/client.js";
 import { createApp } from "./app.js";
 import { scheduleAutoBackups } from "./backup.js";
+import { entryScriptFromHtml } from "../shared/version.js";
 
 const port = Number(process.env.DWHITE_PORT ?? 3001);
 const host = process.env.DWHITE_HOST ?? "127.0.0.1";
 const dbPath = process.env.DWHITE_DB ?? resolve("data/dwhite.db");
 const webDir = resolve("dist/web");
 
+const indexHtml = resolve(webDir, "index.html");
+const appVersion = existsSync(indexHtml) ? entryScriptFromHtml(readFileSync(indexHtml, "utf8")) : null;
+
 const db = openDb(dbPath);
-const app = createApp(db);
+const app = createApp(db, { appVersion });
 const stopBackups = scheduleAutoBackups(db.$client, backupDirFor(dbPath), (msg) => console.log(msg));
 
 // In production the built React app is served from the same origin; in dev Vite serves it.

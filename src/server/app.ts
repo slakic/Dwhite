@@ -67,7 +67,12 @@ function parseQuery<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
 
 const STATUS_BY_CODE = { not_found: 404, outside_board: 422, conflict: 409, invalid_state: 409 } as const;
 
-export function createApp(db: Db) {
+export interface AppOptions {
+  /** Entry script of the web app this server serves; open tabs compare it with their own. */
+  appVersion?: string | null;
+}
+
+export function createApp(db: Db, options: AppOptions = {}) {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -132,7 +137,9 @@ export function createApp(db: Db) {
     return c.json({ text: buildEndOfDayPrompt({ sources: q.sources }) });
   });
 
-  app.get("/api/changes", (c) => c.json(getChangeVersion(db, currentUserId())));
+  app.get("/api/changes", (c) =>
+    c.json({ ...getChangeVersion(db, currentUserId()), appVersion: options.appVersion ?? null }),
+  );
 
   app.get("/api/today", (c) => c.json(getToday(db, currentUserId())));
 

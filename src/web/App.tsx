@@ -9,6 +9,10 @@ import { InboxPanel } from "./inbox/InboxPanel";
 import { WhatsNew } from "./header/WhatsNew";
 import { TodayStrip } from "./today/TodayStrip";
 import { ReviewsView } from "./reviews/ReviewsView";
+import { entryScriptFromHtml } from "../shared/version";
+
+/** The entry script this tab loaded; null under the Vite dev server (no hashed bundle). */
+const LOADED_VERSION = entryScriptFromHtml(document.documentElement.outerHTML);
 import { EMPTY_PREVIEW, type BoardPreview } from "./inbox/preview";
 import { api } from "./api";
 import { keys, useLiveUpdates, useRefreshAll } from "./queries";
@@ -43,7 +47,9 @@ function Shell() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const [preview, setPreview] = useState<BoardPreview>(EMPTY_PREVIEW);
   // Claude changes things from outside the app: pick those changes up without a reload.
-  const { pending, loaded: pendingLoaded } = useLiveUpdates();
+  const { pending, loaded: pendingLoaded, appVersion } = useLiveUpdates();
+  // The server was updated while this tab stayed open: its code is out of date.
+  const outdated = Boolean(appVersion && LOADED_VERSION && appVersion !== LOADED_VERSION);
 
   // Open the inbox on first load when something is waiting.
   const [autoOpened, setAutoOpened] = useState(false);
@@ -125,6 +131,14 @@ function Shell() {
           </span>
         )}
       </header>
+      {outdated && (
+        <div role="alert" aria-label="New version" className="flex items-center gap-3 bg-sky-700 px-4 py-1.5 text-sm text-white">
+          <span>Dwhite was updated. Reload to use the new version.</span>
+          <button type="button" className="rounded bg-white px-2.5 py-0.5 text-sky-800 hover:bg-sky-50" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
       <div className="flex-1 min-h-0 flex">
         {view === "board" && inboxOpen && board.data && (
           <InboxPanel stickies={board.data.stickies} threshold={threshold} onPreview={setPreview} onClose={closeInbox} />
