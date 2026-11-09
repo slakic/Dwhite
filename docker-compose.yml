@@ -12,3 +12,6 @@ services:
 
 volumes:
   dwhite-data:
+    # Pinned to the name Compose generated originally, so Claude Desktop's MCP container
+    # (docker run -v dwhite_dwhite-data:/data) and the backup scripts can find it by name.
+    name: dwhite_dwhite-data

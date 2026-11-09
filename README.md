@@ -10,9 +10,15 @@ Planning docs: [spec](docs/spec.md) · [flows](docs/flows.md) · [roadmap](docs/
 docker compose up -d --build
 ```
 
-Open http://127.0.0.1:5173. Data lives in the `dwhite-data` Docker volume (`/data/dwhite.db` inside the container) and survives restarts and `docker compose down`. `docker compose down -v` deletes it.
+Open http://127.0.0.1:5173. Data lives in the Docker volume `dwhite_dwhite-data` (`/data/dwhite.db` inside the container) and survives restarts and `docker compose down`. `docker compose down -v` deletes it, so keep backups.
 
 Health check: `GET /api/health` returns DB status, the installation timestamp (stable across restarts) and the open sticky count.
+
+## Backups
+
+- **Automatic, inside the volume:** once a day the app writes `/data/backups/auto-YYYY-MM-DD.db` and keeps the last 7. Before an update changes the database it also saves `/data/backups/pre-update-<time>.db`. These protect against bad changes, not against deleting the volume.
+- **On your PC:** `npm run backup` writes a consistent copy to `./backups/dwhite-<date-time>.db` (git-ignored). It is safe while Dwhite and Claude are using the data. Run it now and then, or before experiments; copy the folder somewhere safe if it matters.
+- **Restore:** quit Claude Desktop fully, then `npm run restore -- backups/<file>.db`. It saves the current data as `backups/dwhite-before-restore-<time>.db` first, replaces the database, restarts the container and reports the open sticky count. It refuses while Claude Desktop has Dwhite open.
 
 ## Develop
 
@@ -40,12 +46,13 @@ Dev data goes to `./data/dwhite.db` (git-ignored).
 
 ## Connect Claude Desktop (MCP)
 
-Dwhite's MCP server runs inside the container over stdio; there is no network port for it. With the container running, add this to Claude Desktop's config (Settings → Developer → Edit Config, i.e. `%APPDATA%Claudeclaude_desktop_config.json`) under `mcpServers`, next to any servers already there, then restart Claude Desktop:
+Claude Desktop starts Dwhite's MCP server over stdio in its own short-lived container from the `dwhite:local` image, sharing the data volume (no network access, removed when Claude closes it). Rebuilding the app container doesn't break that connection. Add this to Claude Desktop's config (Settings → Developer → Edit Config, i.e. `%APPDATA%\Claude\claude_desktop_config.json`) under `mcpServers`, next to any servers already there, then restart Claude Desktop:
 
 ```json
 "dwhite": {
   "command": "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe",
-  "args": ["exec", "-i", "dwhite", "node", "dist/server/mcp/stdio.js"]
+  "args": ["run", "--rm", "-i", "--init", "--network", "none", "--label", "dwhite.role=mcp",
+           "-v", "dwhite_dwhite-data:/data", "dwhite:local", "node", "dist/server/mcp/stdio.js"]
 }
 ```
 
@@ -79,8 +86,8 @@ Write a short **About me** in the app first: Claude reads it to judge importance
 
 Troubleshooting:
 
-- **Claude says Dwhite is read-only, or doesn't know a tool or prompt:** Claude Desktop loads Dwhite's tools when it starts and keeps that list. After updating Dwhite (`docker compose up -d --build`), fully quit Claude Desktop (system tray icon → Quit, not just closing the window) and start it again.
-- **Claude shows the server as failed:** rebuilding or restarting the container drops Claude Desktop's connection; restart Claude Desktop. Also check that `docker ps` lists `dwhite` and that the path to `docker.exe` is right (`where docker`).
+- **Claude says Dwhite is read-only, or doesn't know a tool or prompt:** Claude Desktop loads Dwhite's tools when it starts and keeps that list. After updating Dwhite (`docker compose up -d --build`), fully quit Claude Desktop (system tray icon → Quit, not just closing the window) and start it again. Until then Claude keeps working with the previous version.
+- **Claude shows the server as failed:** check Docker Desktop is running, that the `dwhite:local` image exists (`docker compose up -d --build` creates it) and that the path to `docker.exe` is right (`where docker`). Claude Desktop's own log for Dwhite is `%LOCALAPPDATA%\Claude\logs\mcp-server-dwhite.log`.
 
 ## Database changes
 

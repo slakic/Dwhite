@@ -2,8 +2,9 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { openDb } from "../db/client.js";
+import { backupDirFor, openDb } from "../db/client.js";
 import { createApp } from "./app.js";
+import { scheduleAutoBackups } from "./backup.js";
 
 const port = Number(process.env.DWHITE_PORT ?? 3001);
 const host = process.env.DWHITE_HOST ?? "127.0.0.1";
@@ -12,6 +13,7 @@ const webDir = resolve("dist/web");
 
 const db = openDb(dbPath);
 const app = createApp(db);
+const stopBackups = scheduleAutoBackups(db.$client, backupDirFor(dbPath), (msg) => console.log(msg));
 
 // In production the built React app is served from the same origin; in dev Vite serves it.
 if (existsSync(webDir)) {
@@ -24,6 +26,7 @@ const server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
 });
 
 function shutdown() {
+  stopBackups();
   server.close();
   db.$client.close();
   process.exit(0);

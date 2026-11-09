@@ -1,8 +1,8 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "./schema.js";
 
@@ -23,6 +23,38 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   first_scan_lookback_days: "7",
 };
 
+/** Folder (next to the database) for automatic safety copies. */
+export function backupDirFor(dbPath: string): string {
+  return join(dirname(dbPath), "backups");
+}
+
+/** Number of migrations shipped with this version of the app. */
+function shippedMigrationCount(): number {
+  const journal = JSON.parse(readFileSync(join(MIGRATIONS_DIR, "meta", "_journal.json"), "utf8")) as { entries: unknown[] };
+  return journal.entries.length;
+}
+
+function appliedMigrationCount(sqlite: Database.Database): number {
+  const table = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'").get();
+  if (!table) return 0;
+  return (sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n;
+}
+
+/**
+ * Before an app update changes the database, keep a copy: backups/pre-update-<timestamp>.db.
+ * Skipped for new databases (nothing to protect) and in-memory ones.
+ */
+function backupBeforeMigrating(sqlite: Database.Database, path: string): string | null {
+  if (path === ":memory:") return null;
+  const applied = appliedMigrationCount(sqlite);
+  if (applied === 0 || applied >= shippedMigrationCount()) return null;
+  const dir = backupDirFor(path);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `pre-update-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
+  if (!existsSync(file)) sqlite.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  return file;
+}
+
 /** Opens the database, applies pending migrations and seeds defaults. Safe to call on every start. */
 export function openDb(path: string): Db {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
@@ -31,6 +63,9 @@ export function openDb(path: string): Db {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
+
+  const safetyCopy = backupBeforeMigrating(sqlite, path);
+  if (safetyCopy) console.error(`Database update pending; saved a copy first: ${safetyCopy}`);
 
   const db = drizzle(sqlite, { schema }) as Db;
   migrate(db, { migrationsFolder: MIGRATIONS_DIR });

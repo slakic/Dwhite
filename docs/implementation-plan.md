@@ -177,8 +177,8 @@ Each template tells Claude to: call `get_context` first; use `find_by_source` th
 ## 8. Persistence and deployment
 
 - SQLite at `/data/dwhite.db` on a named volume; WAL mode; migrations run on container start.
-- Backup: `npm run backup` → `sqlite3 .backup` copy to `./backups/` with date stamp (manual for now).
-- Claude Desktop config (Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
+- Backup (built after M8): daily `auto-YYYY-MM-DD.db` (keep 7) and a `pre-update-*.db` copy before migrations, both in `/data/backups`; `npm run backup` / `npm run restore` copy to and from `./backups/` on the PC using SQLite's online backup API.
+- Claude Desktop config (Windows: `%APPDATA%\Claude\claude_desktop_config.json`). Since the hardening step after M8 it uses `docker run --rm -i --init --network none -v dwhite_dwhite-data:/data dwhite:local node dist/server/mcp/stdio.js` instead of the `docker exec` form below, so rebuilding the app container doesn't drop Claude's connection:
   ```json
   {
     "mcpServers": {
