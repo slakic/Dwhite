@@ -34,6 +34,7 @@ import { acceptProposal, listProposals, pendingCount, rejectProposal } from "../
 import { acceptInput, rejectInput } from "../shared/proposals.js";
 import { buildEndOfDayPrompt, buildReviewTodayPrompt, buildScanPrompt } from "../domain/prompts.js";
 import { getToday, listDailyReviews, setFocus } from "../domain/today.js";
+import { getChangeVersion } from "../domain/changes.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -130,6 +131,8 @@ export function createApp(db: Db) {
     const q = parseQuery(c, scanPromptQuery);
     return c.json({ text: buildEndOfDayPrompt({ sources: q.sources }) });
   });
+
+  app.get("/api/changes", (c) => c.json(getChangeVersion(db, currentUserId())));
 
   app.get("/api/today", (c) => c.json(getToday(db, currentUserId())));
 

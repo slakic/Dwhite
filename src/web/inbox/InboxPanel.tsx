@@ -17,7 +17,8 @@ interface Props {
 
 /** Proposal inbox beside the canvas. Hover or select a proposal to see it on the board. */
 export function InboxPanel({ stickies, threshold, onPreview, onClose }: Props) {
-  const batches = useQuery({ queryKey: keys.proposals, queryFn: api.proposals, refetchInterval: 10_000 });
+  // Kept fresh by useLiveUpdates (refetched when the change version moves).
+  const batches = useQuery({ queryKey: keys.proposals, queryFn: api.proposals });
   const refresh = useRefreshAll();
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);

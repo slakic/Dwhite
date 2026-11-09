@@ -193,7 +193,24 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
     [preview],
   );
 
-  useEffect(() => setNodes(builtNodes), [builtNodes, setNodes]);
+  // A live update (e.g. Claude applied a proposal) must not yank a sticky out from under the
+  // pointer: while dragging, hold server updates and sync once the drag ends.
+  const dragging = useRef(false);
+  const syncPending = useRef(false);
+  useEffect(() => {
+    if (dragging.current) {
+      syncPending.current = true;
+      return;
+    }
+    setNodes(builtNodes);
+  }, [builtNodes, setNodes]);
+  const endDrag = () => {
+    dragging.current = false;
+    if (syncPending.current) {
+      syncPending.current = false;
+      setNodes(builtNodes);
+    }
+  };
 
   // Keep the whole board in view when the canvas is resized (inbox or panel opening), but only
   // until the user pans or zooms themselves; "Fit board" hands control back to auto-fit.
@@ -246,7 +263,11 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
         edges={edges}
         onNodeClick={(_, node) => node.type === "sticky" && node.id !== DRAFT_ID && onSelect(Number(node.id))}
         onPaneClick={() => onSelect(null)}
+        onNodeDragStart={() => {
+          dragging.current = true;
+        }}
         onNodeDragStop={(_, node: Node) => {
+          endDrag();
           if (node.id === DRAFT_ID || node.type === "ghost") return;
           const saved = stickies?.find((s) => String(s.id) === node.id);
           if (saved && saved.x === node.position.x && saved.y === node.position.y) return;

@@ -50,7 +50,7 @@ export const api = {
     if (o.project) qs.set("project", o.project);
     return request<{ text: string }>("GET", `/api/prompts/scan?${qs}`);
   },
-  proposalCount: () => request<{ pending: number }>("GET", "/api/proposals/count"),
+  changes: () => request<{ version: string; pendingProposals: number }>("GET", "/api/changes"),
   acceptProposal: (id: number, edits?: ProposalEdits, force?: boolean) =>
     request<ApplyResult>("POST", `/api/proposals/${id}/accept`, { edits, force }),
   rejectProposal: (id: number, reason?: string) =>

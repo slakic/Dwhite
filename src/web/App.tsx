@@ -11,7 +11,7 @@ import { TodayStrip } from "./today/TodayStrip";
 import { ReviewsView } from "./reviews/ReviewsView";
 import { EMPTY_PREVIEW, type BoardPreview } from "./inbox/preview";
 import { api } from "./api";
-import { keys, useRefreshAll } from "./queries";
+import { keys, useLiveUpdates, useRefreshAll } from "./queries";
 import { DEFAULT_THRESHOLD } from "../shared/board";
 
 const queryClient = new QueryClient({
@@ -42,18 +42,17 @@ function Shell() {
   useReportTimeZone();
   const [inboxOpen, setInboxOpen] = useState(false);
   const [preview, setPreview] = useState<BoardPreview>(EMPTY_PREVIEW);
-  // Claude writes proposals from outside the app, so poll the count.
-  const count = useQuery({ queryKey: keys.proposalCount, queryFn: api.proposalCount, refetchInterval: 10_000 });
-  const pending = count.data?.pending ?? 0;
+  // Claude changes things from outside the app: pick those changes up without a reload.
+  const { pending, loaded: pendingLoaded } = useLiveUpdates();
 
   // Open the inbox on first load when something is waiting.
   const [autoOpened, setAutoOpened] = useState(false);
   useEffect(() => {
-    if (!autoOpened && count.data) {
+    if (!autoOpened && pendingLoaded) {
       setAutoOpened(true);
-      if (count.data.pending > 0) setInboxOpen(true);
+      if (pending > 0) setInboxOpen(true);
     }
-  }, [autoOpened, count.data]);
+  }, [autoOpened, pendingLoaded, pending]);
 
   useEffect(() => {
     document.title = pending > 0 ? `(${pending}) Dwhite` : "Dwhite";

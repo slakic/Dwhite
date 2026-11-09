@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
+import { api } from "./api";
 
 export const keys = {
   board: ["board"] as const,
@@ -8,7 +9,7 @@ export const keys = {
   projects: ["projects"] as const,
   profile: ["profile"] as const,
   proposals: ["proposals"] as const,
-  proposalCount: ["proposals", "count"] as const,
+  changes: ["changes"] as const,
   today: ["today"] as const,
   reviews: ["reviews"] as const,
 };
@@ -27,4 +28,35 @@ export function useRefreshAll() {
     },
     [qc],
   );
+}
+
+/** How often the app checks whether Claude (or another tab) changed something. */
+export const LIVE_POLL_MS = 3_000;
+
+/**
+ * Claude changes the board from outside the app (through MCP), so poll a cheap change version
+ * and refetch what the app shows only when it moves.
+ */
+export function useLiveUpdates(): { pending: number; loaded: boolean } {
+  const qc = useQueryClient();
+  const changes = useQuery({
+    queryKey: keys.changes,
+    queryFn: api.changes,
+    refetchInterval: LIVE_POLL_MS,
+    refetchOnWindowFocus: true,
+  });
+  const lastVersion = useRef<string | null>(null);
+  const version = changes.data?.version;
+
+  useEffect(() => {
+    if (!version) return;
+    if (lastVersion.current !== null && lastVersion.current !== version) {
+      for (const queryKey of [keys.board, keys.today, keys.archive, keys.projects, keys.proposals, keys.reviews, ["sticky"]]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+    }
+    lastVersion.current = version;
+  }, [version, qc]);
+
+  return { pending: changes.data?.pendingProposals ?? 0, loaded: changes.data !== undefined };
 }
