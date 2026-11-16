@@ -107,7 +107,10 @@ export function ArchiveView({ selectedId, onSelect }: { selectedId: number | nul
                 onClick={() => onSelect(sticky.id)}
               >
                 <div className="flex items-baseline gap-2">
-                  <span className="font-medium text-sm">{sticky.summary}</span>
+                  <span className="font-medium text-sm">
+                    <span className="mr-1 text-stone-500">#{sticky.id}</span>
+                    {sticky.summary}
+                  </span>
                   {sticky.project && <span className="rounded bg-stone-100 px-1.5 text-xs text-stone-600">{sticky.project}</span>}
                   <span className="ml-auto text-xs text-stone-500 shrink-0">
                     {sticky.completedAt && `Done ${dateTimeLabel(sticky.completedAt)}`}

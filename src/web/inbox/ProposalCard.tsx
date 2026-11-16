@@ -193,14 +193,14 @@ function hasEditableFields(p: ProposalDto): boolean {
 
 function stickySummary(stickies: StickyDto[], id: unknown): string {
   const s = stickies.find((x) => x.id === id);
-  return s ? s.summary : `#${String(id)}`;
+  return s ? `#${s.id} ${s.summary}` : `#${String(id)}`;
 }
 
 function titleOf(p: ProposalDto, stickies: StickyDto[]): string {
   if (p.kind === "create") return String(p.payload.summary ?? "");
   if (p.kind === "question") return String(p.payload.question ?? "");
   if (p.kind === "set_focus") return `Focus for ${String(p.payload.date ?? "")}`;
-  return p.targetSummary ?? `Sticky #${p.targetStickyId}`;
+  return p.targetSummary ? `#${p.targetStickyId} ${p.targetSummary}` : `Sticky #${p.targetStickyId}`;
 }
 
 function Line({ children }: { children: ReactNode }) {

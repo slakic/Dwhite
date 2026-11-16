@@ -4,6 +4,8 @@ import { MAX_SUMMARY_LENGTH, STICKY_HEIGHT, STICKY_WIDTH } from "../../shared/bo
 import { deadlineLabel } from "../format";
 
 export interface StickyData extends Record<string, unknown> {
+  /** Sticky number, shown on the card (undefined for an unsaved draft). */
+  stickyId?: number;
   summary: string;
   deadline?: string | null;
   project?: string | null;
@@ -111,6 +113,11 @@ export function StickyNode({ data }: NodeProps<StickyNodeType>) {
       ) : (
         <>
           <p className={`text-[15px] leading-snug break-words pr-10 ${hasBadges ? "line-clamp-3" : "line-clamp-4"}`}>
+            {data.stickyId !== undefined && (
+              <span data-testid="sticky-number" className="mr-1 font-semibold text-stone-500">
+                #{data.stickyId}
+              </span>
+            )}
             {data.summary}
           </p>
           {hasBadges && (

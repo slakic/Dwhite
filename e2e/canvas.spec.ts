@@ -87,3 +87,10 @@ test("a sticky dropped outside the board snaps back", async ({ page, request }) 
   await expect.poll(offset).toEqual({ dx: Math.round(before.x - doBox.x), dy: Math.round(before.y - doBox.y) });
   await expect.poll(() => findSticky(request, summary)).toMatchObject({ urgency: 4, importance: 4 });
 });
+
+test("each sticky shows its number on the card", async ({ page, request }) => {
+  const s = (await (await request.post("/api/stickies", { data: { summary: "Numbered sticky", x: 600, y: 300 } })).json()) as { id: number };
+  await page.goto("/");
+  const sticky = page.getByTestId("sticky").filter({ hasText: "Numbered sticky" });
+  await expect(sticky.getByTestId("sticky-number")).toHaveText(`#${s.id}`);
+});

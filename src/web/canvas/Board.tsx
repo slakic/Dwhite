@@ -143,6 +143,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
       type: "sticky",
       position: { x: s.x, y: s.y },
       data: {
+        stickyId: s.id,
         summary: s.summary,
         deadline: s.deadline,
         project: s.project,
