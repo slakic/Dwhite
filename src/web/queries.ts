@@ -51,7 +51,7 @@ export function useLiveUpdates(): { pending: number; loaded: boolean; appVersion
   useEffect(() => {
     if (!version) return;
     if (lastVersion.current !== null && lastVersion.current !== version) {
-      for (const queryKey of [keys.board, keys.today, keys.archive, keys.projects, keys.proposals, keys.reviews, ["sticky"]]) {
+      for (const queryKey of [keys.board, keys.today, keys.archive, keys.projects, keys.proposals, keys.reviews, keys.profile, ["sticky"]]) {
         void qc.invalidateQueries({ queryKey });
       }
     }

@@ -11,7 +11,7 @@ test("changes Claude makes over MCP appear without reloading the page", async ({
     new StdioClientTransport({
       command: "node",
       args: ["dist/server/mcp/stdio.js"],
-      env: { ...(process.env as Record<string, string>), DWHITE_DB: "data/e2e.db" },
+      env: { ...(process.env as Record<string, string>), DWHITE_DB: "data/e2e/dwhite.db" },
       stderr: "ignore",
     }),
   );

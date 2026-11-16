@@ -1,6 +1,8 @@
 import { Hono, type Context } from "hono";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { Db } from "../db/client.js";
 import { DEFAULT_USER_ID } from "../db/client.js";
 import { settings, stickies } from "../db/schema.js";
@@ -25,6 +27,9 @@ import {
   createStickyInput,
   moveStickyInput,
   updateProfileInput,
+  resetInput,
+  setupInput,
+  type ResetResultDto,
   scanPromptQuery,
   setFocusInput,
   updateStickyInput,
@@ -35,6 +40,7 @@ import { acceptInput, rejectInput } from "../shared/proposals.js";
 import { buildEndOfDayPrompt, buildReviewTodayPrompt, buildScanPrompt } from "../domain/prompts.js";
 import { getToday, listDailyReviews, setFocus } from "../domain/today.js";
 import { getChangeVersion } from "../domain/changes.js";
+import { completeSetup, normalizeResetParts, resetInstance } from "../domain/instance.js";
 
 /** The single seam where real authentication will plug in (roadmap Phase 8). */
 export function currentUserId(): number {
@@ -70,6 +76,8 @@ const STATUS_BY_CODE = { not_found: 404, outside_board: 422, conflict: 409, inva
 export interface AppOptions {
   /** Entry script of the web app this server serves; open tabs compare it with their own. */
   appVersion?: string | null;
+  /** Folder for backups; "Start fresh" saves a copy here first (or empties it when asked). */
+  backupDir?: string;
 }
 
 export function createApp(db: Db, options: AppOptions = {}) {
@@ -116,6 +124,36 @@ export function createApp(db: Db, options: AppOptions = {}) {
   app.put("/api/profile", async (c) => {
     const input = await parseBody(c, updateProfileInput);
     return c.json(updateProfile(db, currentUserId(), input));
+  });
+
+  app.post("/api/setup", async (c) => {
+    const input = await parseBody(c, setupInput);
+    return c.json(completeSetup(db, currentUserId(), input));
+  });
+
+  app.post("/api/reset", async (c) => {
+    const { parts: requested } = await parseBody(c, resetInput);
+    const parts = normalizeResetParts(requested);
+    const dir = options.backupDir;
+    let backupFile: string | null = null;
+    let backupsDeleted = 0;
+    // A copy first, unless the point is to leave nothing behind.
+    if (dir && !parts.includes("backups")) {
+      mkdirSync(dir, { recursive: true });
+      backupFile = `pre-reset-${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+      await db.$client.backup(join(dir, backupFile));
+    }
+    resetInstance(db, currentUserId(), parts);
+    if (dir && parts.includes("backups")) {
+      for (const f of readdirSync(dir, { withFileTypes: true })) {
+        if (f.isFile() && /.db(-wal|-shm|-journal)?$/.test(f.name)) {
+          rmSync(join(dir, f.name), { force: true });
+          if (f.name.endsWith(".db")) backupsDeleted++;
+        }
+      }
+    }
+    const result: ResetResultDto = { parts, backupFile, backupsDeleted };
+    return c.json(result);
   });
 
   app.get("/api/proposals", (c) => {

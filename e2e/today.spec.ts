@@ -36,7 +36,7 @@ test("Today strip: deadlines, focus toggle, reviews and the end-of-day request",
     new StdioClientTransport({
       command: "node",
       args: ["dist/server/mcp/stdio.js"],
-      env: { ...(process.env as Record<string, string>), DWHITE_DB: "data/e2e.db" },
+      env: { ...(process.env as Record<string, string>), DWHITE_DB: "data/e2e/dwhite.db" },
       stderr: "ignore",
     }),
   );

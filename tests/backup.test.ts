@@ -55,7 +55,7 @@ describe("backups", () => {
     const first = openDb(path);
     createSticky(first, U, { summary: "Before update", x: 100, y: 100 });
     // Simulate a database from before the latest migration.
-    first.$client.exec("DROP TABLE daily_reviews");
+    first.$client.exec("DELETE FROM settings WHERE key = 'setup_completed_at'");
     first.$client.exec("DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)");
     first.$client.close();
 
@@ -64,7 +64,7 @@ describe("backups", () => {
     expect(copies).toHaveLength(1);
     expect(countStickies(join(backupDirFor(path), copies[0]!))).toBe(1);
     // The update itself was applied.
-    expect(second.$client.prepare("SELECT name FROM sqlite_master WHERE name = 'daily_reviews'").get()).toBeTruthy();
+    expect(second.$client.prepare("SELECT value FROM settings WHERE key = 'setup_completed_at'").get()).toBeTruthy();
     second.$client.close();
 
     // Opening an up-to-date database makes no copy.

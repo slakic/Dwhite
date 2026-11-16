@@ -27,6 +27,7 @@ import { QUADRANTS, quadrantOf, type Quadrant } from "../../shared/board.js";
 
 export const SERVER_INSTRUCTIONS = `Dwhite is the user's personal Eisenhower task board ("stickies" in four quadrants: 1 Do, 2 Schedule, 3 Delegate, 4 Eliminate/defer).
 - Call get_context first in every Dwhite workflow: it has the user's "About me" (role, projects, goals, who matters), today's date in their time zone, and the scoring rules.
+- If get_context has a setupNote, this is a new Dwhite: help the user set it up before scanning, as the note says.
 - Urgency and importance are each scored 1-5; a score at or above the threshold (usually 4) counts as high and decides the quadrant.
 - Every change to the board is a proposal the user reviews. Never change stickies any other way.
 - Before proposing a new sticky: call find_by_source with the item's permalinks, then search_stickies with its key words. If it is already on the board, propose an "update" (new information or source) or nothing; if two stickies are the same task, propose a "merge". Ask a "question" proposal instead of guessing when context is missing.
@@ -106,6 +107,10 @@ export function createMcpServer(db: Db, userId = DEFAULT_USER_ID): McpServer {
           today: todayLocal,
           timezone,
           timezoneNote: profile.timezone ? undefined : "The user hasn't opened Dwhite yet to report a time zone; dates are in UTC.",
+          userName: profile.name,
+          setupNote: profile.setupComplete
+            ? undefined
+            : "This is a new Dwhite instance: the user hasn't finished its welcome screen. Before scanning, offer to help write their About me (role, current projects and goals, people whose requests matter, working hours) by asking a few questions, then give them the text to paste into Dwhite's welcome screen or About me page. Dwhite can't save it for them through these tools.",
           aboutMe: profile.aboutMe || "(The user hasn't written an About me yet. Ask about their role and priorities if it matters.)",
           scoring: {
             scale: "Urgency and importance are each 1 (lowest) to 5 (highest).",

@@ -46,9 +46,13 @@ export const MAX_ABOUT_ME_LENGTH = 10_000;
 /** Tools a scan can cover. Which ones are actually connected is decided in Claude, not Dwhite. */
 export const SCAN_TARGETS = ["slack", "tldv", "youtrack", "gmail", "gcal"] as const;
 export type ScanTarget = (typeof SCAN_TARGETS)[number];
+export const MAX_NAME_LENGTH = 60;
+export const MAX_FOCUS_LIMIT = 10;
 export const updateProfileInput = z
   .object({
+    name: z.string().trim().min(1).max(MAX_NAME_LENGTH),
     aboutMe: z.string().max(MAX_ABOUT_ME_LENGTH),
+    focusLimit: z.number().int().min(1).max(MAX_FOCUS_LIMIT),
     timezone: z.string().trim().min(1).max(64),
     scanSources: z.array(z.enum(SCAN_TARGETS)).min(1).max(SCAN_TARGETS.length),
   })
@@ -72,6 +76,26 @@ export const scanPromptQuery = z.object({
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
+
+/** First-run welcome: the profile fields, or skip to start with defaults. */
+export const setupInput = z.union([z.object({ skip: z.literal(true) }), updateProfileInput.required({ name: true, timezone: true })]);
+export type SetupInput = z.infer<typeof setupInput>;
+
+/** What "Start fresh" can remove. Removing stickies also clears the inbox (proposals point at stickies). */
+export const RESET_PARTS = ["stickies", "profile", "inbox", "reviews", "backups"] as const;
+export type ResetPart = (typeof RESET_PARTS)[number];
+export const RESET_CONFIRMATION = "START FRESH";
+export const resetInput = z.object({
+  parts: z.array(z.enum(RESET_PARTS)).min(1),
+  confirm: z.literal(RESET_CONFIRMATION, { error: `Type ${RESET_CONFIRMATION} to confirm` }),
+});
+export interface ResetResultDto {
+  /** Parts actually removed (stickies implies inbox). */
+  parts: ResetPart[];
+  /** Backup taken before the reset (file name in the backups folder), if any. */
+  backupFile: string | null;
+  backupsDeleted: number;
+}
 export type CreateStickyInput = z.infer<typeof createStickyInput>;
 export type MoveStickyInput = z.infer<typeof moveStickyInput>;
 export type UpdateStickyInput = z.infer<typeof updateStickyInput>;
@@ -138,6 +162,9 @@ export interface ApiError {
 }
 
 export interface ProfileDto {
+  name: string;
+  /** False on a new instance until the welcome screen is finished or skipped. */
+  setupComplete: boolean;
   aboutMe: string;
   /** IANA zone (e.g. Europe/Belgrade); null until the web app has reported one. */
   timezone: string | null;

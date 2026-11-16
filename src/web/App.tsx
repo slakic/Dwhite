@@ -9,6 +9,7 @@ import { InboxPanel } from "./inbox/InboxPanel";
 import { WhatsNew } from "./header/WhatsNew";
 import { TodayStrip } from "./today/TodayStrip";
 import { ReviewsView } from "./reviews/ReviewsView";
+import { WelcomeView } from "./setup/WelcomeView";
 import { entryScriptFromHtml } from "../shared/version";
 
 /** The entry script this tab loaded; null under the Vite dev server (no hashed bundle). */
@@ -41,6 +42,7 @@ function Shell() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [undo, setUndo] = useState<{ id: number; summary: string } | null>(null);
   const board = useQuery({ queryKey: keys.board, queryFn: api.board });
+  const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile });
   const refresh = useRefreshAll();
   const threshold = board.data?.threshold ?? DEFAULT_THRESHOLD;
   useReportTimeZone();
@@ -84,6 +86,17 @@ function Shell() {
     await api.reopen(id).catch(() => undefined);
     refresh(id);
   };
+
+  // A new instance (or one just started fresh) asks who you are first, then opens on the board.
+  const needsSetup = profile.data?.setupComplete === false;
+  useEffect(() => {
+    if (needsSetup) {
+      setView("board");
+      setSelectedId(null);
+      setInboxOpen(false);
+    }
+  }, [needsSetup]);
+  if (needsSetup) return <WelcomeView profile={profile.data!} />;
 
   return (
     <div className="h-screen flex flex-col bg-stone-200 text-stone-900">

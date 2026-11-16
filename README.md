@@ -4,6 +4,22 @@ A personal Eisenhower-matrix task board. Claude Desktop scans your tools and pro
 
 Planning docs: [spec](docs/spec.md) · [flows](docs/flows.md) · [roadmap](docs/roadmap.md) · [implementation plan](docs/implementation-plan.md)
 
+## Run your own Dwhite
+
+For someone setting Dwhite up on their own computer. Each copy has its own data; nothing is shared between copies.
+
+1. **Install** [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Claude Desktop, and start Docker Desktop.
+2. **Get the code:** clone the repository (or copy the folder without `data/`, `backups/` and `node_modules/`).
+3. **Start it** from that folder: `docker compose up -d --build`, then open http://127.0.0.1:5173.
+4. **Welcome screen:** a new Dwhite asks for your name, a few lines about your role, projects and the people whose requests matter (Claude uses this to judge importance), your time zone, and which tools "What's new" should scan. "Skip for now" works too; everything can be changed later under **About me**.
+5. **Connect Claude Desktop:** add the `dwhite` entry from [Connect Claude Desktop](#connect-claude-desktop-mcp) to Claude Desktop's config. Use the path to `docker.exe` on your computer (`where docker` in a terminal shows it). Then fully quit Claude Desktop (system tray → Quit) and start it again.
+6. **Connect your tools in Claude Desktop** (Slack, Gmail, Google Calendar, YouTrack, tl;dv: whichever you use). Dwhite only reads through Claude and never writes to them. For Slack, also do [Keep Slack read-only](#keep-slack-read-only-do-this-once).
+7. **First scan:** click **What's new** in Dwhite, paste the copied request into Claude Desktop, and review the proposals in Dwhite's **Inbox**.
+
+If Claude is asked to use a Dwhite that hasn't been set up yet, it offers to help write the About me first.
+
+**Start fresh:** to clear a Dwhite (for example before passing a computer on), go to **About me → Start fresh**. Choose what to remove (stickies and archive, About me and profile, inbox and scan history, daily reviews, backups) and type `START FRESH`. Dwhite saves a backup first unless you also remove backups. Removing the profile brings the welcome screen back.
+
 ## Run (Docker)
 
 ```bash
@@ -28,7 +44,7 @@ Requires Node 24.
 npm install
 npm run dev        # API on 127.0.0.1:3001, Vite on 127.0.0.1:5173 (proxies /api)
 npm test           # Vitest unit/API tests
-npm run test:e2e   # Playwright smoke test (builds, runs on 127.0.0.1:5199 with data/e2e.db)
+npm run test:e2e   # Playwright smoke test (builds, runs on 127.0.0.1:5199 with data/e2e/dwhite.db)
 npm run typecheck
 npm run build      # dist/web + dist/server
 ```

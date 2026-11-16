@@ -9,6 +9,9 @@ import type {
   StickyDetailDto,
   StickyDto,
   UpdateProfileInput,
+  ResetPart,
+  ResetResultDto,
+  SetupInput,
   UpdateStickyInput,
 } from "../shared/api";
 import type { ApplyResult, BatchDto, ProposalEdits } from "../shared/proposals";
@@ -56,6 +59,8 @@ export const api = {
   rejectProposal: (id: number, reason?: string) =>
     request<ApplyResult>("POST", `/api/proposals/${id}/reject`, { reason }),
   saveProfile: (p: UpdateProfileInput) => request<ProfileDto>("PUT", "/api/profile", p),
+  completeSetup: (input: SetupInput) => request<ProfileDto>("POST", "/api/setup", input),
+  reset: (parts: ResetPart[], confirm: string) => request<ResetResultDto>("POST", "/api/reset", { parts, confirm }),
   archive: (f: ArchiveFilters) => {
     const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));
     return request<ArchiveItemDto[]>("GET", `/api/archive?${qs}`);

@@ -76,6 +76,17 @@ describe("MCP server", () => {
     expect(data.board).toMatchObject({ openTotal: 2, openByQuadrant: { do: 1, schedule: 1, delegate: 0, eliminate: 0 } });
   });
 
+  it("get_context asks Claude to help set up a new instance, and stops once it is set up", async () => {
+    const before = await tool<{ setupNote?: string; userName: string }>("get_context");
+    expect(before.data.setupNote).toMatch(/new Dwhite instance/);
+    expect(before.data.userName).toBe("Me");
+
+    await rest("POST", "/api/setup", { name: "Ana", timezone: "Europe/Belgrade" });
+    const after = await tool<{ setupNote?: string; userName: string }>("get_context");
+    expect(after.data.setupNote).toBeUndefined();
+    expect(after.data.userName).toBe("Ana");
+  });
+
   it("list_stickies filters by quadrant, project, deadline and status", async () => {
     const a = await create("Urgent fix");
     const b = await create("Long-term plan", QUADRANT_WIDTH + 100, 100);

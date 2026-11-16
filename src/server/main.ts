@@ -16,8 +16,9 @@ const indexHtml = resolve(webDir, "index.html");
 const appVersion = existsSync(indexHtml) ? entryScriptFromHtml(readFileSync(indexHtml, "utf8")) : null;
 
 const db = openDb(dbPath);
-const app = createApp(db, { appVersion });
-const stopBackups = scheduleAutoBackups(db.$client, backupDirFor(dbPath), (msg) => console.log(msg));
+const backupDir = backupDirFor(dbPath);
+const app = createApp(db, { appVersion, backupDir });
+const stopBackups = scheduleAutoBackups(db.$client, backupDir, (msg) => console.log(msg));
 
 // In production the built React app is served from the same origin; in dev Vite serves it.
 if (existsSync(webDir)) {

@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { keys } from "../queries";
-import { MAX_ABOUT_ME_LENGTH, SCAN_TARGETS, type ScanTarget } from "../../shared/api";
+import { MAX_ABOUT_ME_LENGTH, MAX_FOCUS_LIMIT, MAX_NAME_LENGTH, SCAN_TARGETS, type ScanTarget } from "../../shared/api";
+import { StartFresh } from "./StartFresh";
 import { SOURCE_LABELS } from "../format";
 
-const TEMPLATE = `## Role
+export const ABOUT_ME_TEMPLATE = `## Role
 What I do and what I'm accountable for.
 
 ## Current projects and goals
@@ -34,27 +35,56 @@ export function useReportTimeZone() {
   }, [profile.data, qc]);
 }
 
+/** Checkboxes for the default scan sources; at least one stays selected. */
+export function ScanSourceChoices({ value, onChange }: { value: ScanTarget[]; onChange: (v: ScanTarget[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {SCAN_TARGETS.map((s) => (
+        <label key={s} className="flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            aria-label={`Scan ${SOURCE_LABELS[s]}`}
+            checked={value.includes(s)}
+            disabled={value.length === 1 && value.includes(s)}
+            onChange={() => onChange(value.includes(s) ? value.filter((x) => x !== s) : SCAN_TARGETS.filter((x) => x === s || value.includes(x)))}
+          />
+          {SOURCE_LABELS[s]}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function AboutView() {
   const qc = useQueryClient();
   const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile });
+  const [name, setName] = useState<string | null>(null);
+  const [focusLimit, setFocusLimit] = useState<number | null>(null);
   const [aboutMe, setAboutMe] = useState<string | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
   const [scanSources, setScanSources] = useState<ScanTarget[] | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
 
+  const who = name ?? profile.data?.name ?? "";
+  const focus = focusLimit ?? profile.data?.focusLimit ?? 5;
   const text = aboutMe ?? profile.data?.aboutMe ?? "";
   const tz = timezone ?? profile.data?.timezone ?? browserTimeZone();
   const sources = scanSources ?? profile.data?.scanSources ?? ["slack"];
   const dirty =
     profile.data !== undefined &&
-    (text !== profile.data.aboutMe ||
+    (who !== profile.data.name ||
+      focus !== profile.data.focusLimit ||
+      text !== profile.data.aboutMe ||
       tz !== (profile.data.timezone ?? browserTimeZone()) ||
       sources.join() !== profile.data.scanSources.join());
 
   const save = useMutation({
-    mutationFn: () => api.saveProfile({ aboutMe: text, timezone: tz.trim(), scanSources: sources }),
+    mutationFn: () =>
+      api.saveProfile({ name: who.trim() || "Me", focusLimit: focus, aboutMe: text, timezone: tz.trim(), scanSources: sources }),
     onSuccess: (p) => {
       qc.setQueryData(keys.profile, p);
+      setName(null);
+      setFocusLimit(null);
       setAboutMe(null);
       setTimezone(null);
       setScanSources(null);
@@ -75,19 +105,30 @@ export function AboutView() {
 
         {profile.isError && <p className="text-sm text-red-700">{profile.error.message}</p>}
 
+        <label className="block">
+          <span className="text-sm font-medium">Your name</span>
+          <input
+            aria-label="Your name"
+            className="mt-1 block w-72 rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
+            value={who}
+            maxLength={MAX_NAME_LENGTH}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+
         <div>
           <textarea
             aria-label="About me"
             className="w-full h-96 rounded border border-stone-300 bg-white px-3 py-2 text-sm font-mono leading-relaxed"
             value={text}
             maxLength={MAX_ABOUT_ME_LENGTH}
-            placeholder={TEMPLATE}
+            placeholder={ABOUT_ME_TEMPLATE}
             onChange={(e) => setAboutMe(e.target.value)}
           />
           <div className="flex items-center gap-3 mt-1 text-xs text-stone-500">
             <span>Markdown · {text.length.toLocaleString()} / {MAX_ABOUT_ME_LENGTH.toLocaleString()}</span>
             {!text && (
-              <button type="button" className="underline" onClick={() => setAboutMe(TEMPLATE)}>
+              <button type="button" className="underline" onClick={() => setAboutMe(ABOUT_ME_TEMPLATE)}>
                 Start from a template
               </button>
             )}
@@ -110,29 +151,26 @@ export function AboutView() {
           )}
         </label>
 
+        <label className="block">
+          <span className="text-sm font-medium">Focus stickies per day</span>
+          <span className="block text-xs text-stone-500 mb-1">The most Claude proposes for a day's focus list.</span>
+          <input
+            aria-label="Focus stickies per day"
+            type="number"
+            min={1}
+            max={MAX_FOCUS_LIMIT}
+            className="w-24 rounded border border-stone-300 bg-white px-2 py-1.5 text-sm"
+            value={focus}
+            onChange={(e) => setFocusLimit(Math.min(MAX_FOCUS_LIMIT, Math.max(1, Number(e.target.value) || 1)))}
+          />
+        </label>
+
         <fieldset>
           <legend className="text-sm font-medium">Default scan sources</legend>
           <span className="block text-xs text-stone-500 mb-1">
             What “What's new” asks Claude to read. Each one needs its connector set up in Claude Desktop.
           </span>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {SCAN_TARGETS.map((s) => (
-              <label key={s} className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  aria-label={`Scan ${SOURCE_LABELS[s]}`}
-                  checked={sources.includes(s)}
-                  disabled={sources.length === 1 && sources.includes(s)}
-                  onChange={() =>
-                    setScanSources(
-                      sources.includes(s) ? sources.filter((x) => x !== s) : SCAN_TARGETS.filter((x) => x === s || sources.includes(x)),
-                    )
-                  }
-                />
-                {SOURCE_LABELS[s]}
-              </label>
-            ))}
-          </div>
+          <ScanSourceChoices value={sources} onChange={setScanSources} />
         </fieldset>
 
         <div className="flex items-center gap-3">
@@ -147,6 +185,8 @@ export function AboutView() {
           {save.isError && <span className="text-sm text-red-700">{save.error.message}</span>}
           {!dirty && savedAt && <span className="text-sm text-emerald-700">Saved</span>}
         </div>
+
+        <StartFresh />
       </div>
     </div>
   );

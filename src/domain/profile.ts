@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Db, Queryable } from "../db/client.js";
-import { settings } from "../db/schema.js";
+import { settings, users } from "../db/schema.js";
 import { SCAN_TARGETS, type ProfileDto, type ScanTarget, type UpdateProfileInput } from "../shared/api.js";
 import { isValidTimeZone } from "./time.js";
 import { DomainError } from "./errors.js";
@@ -16,7 +16,9 @@ export function getSetting(db: Queryable, userId: number, key: string): string |
     .get()?.value;
 }
 
-function setSetting(db: Queryable, userId: number, key: string, value: string): void {
+export const SETUP_COMPLETED_KEY = "setup_completed_at";
+
+export function setSetting(db: Queryable, userId: number, key: string, value: string): void {
   db.insert(settings)
     .values({ userId, key, value })
     .onConflictDoUpdate({ target: [settings.userId, settings.key], set: { value } })
@@ -51,7 +53,10 @@ export function getTimeZone(db: Queryable, userId: number): string {
 
 export function getProfile(db: Queryable, userId: number): ProfileDto {
   const tz = getSetting(db, userId, "timezone");
+  const user = db.select({ name: users.name }).from(users).where(eq(users.id, userId)).get();
   return {
+    name: user?.name ?? "Me",
+    setupComplete: getSetting(db, userId, SETUP_COMPLETED_KEY) !== undefined,
     aboutMe: getSetting(db, userId, "about_me") ?? "",
     timezone: tz && isValidTimeZone(tz) ? tz : null,
     focusLimit: intSetting(db, userId, "focus_limit", 5),
@@ -66,6 +71,8 @@ export function updateProfile(db: Db, userId: number, input: UpdateProfileInput)
     throw new DomainError("invalid_state", `Unknown time zone "${input.timezone}"`);
   }
   db.transaction((tx) => {
+    if (input.name !== undefined) tx.update(users).set({ name: input.name }).where(eq(users.id, userId)).run();
+    if (input.focusLimit !== undefined) setSetting(tx, userId, "focus_limit", String(input.focusLimit));
     if (input.aboutMe !== undefined) setSetting(tx, userId, "about_me", input.aboutMe);
     if (input.timezone !== undefined) setSetting(tx, userId, "timezone", input.timezone);
     if (input.scanSources !== undefined) {

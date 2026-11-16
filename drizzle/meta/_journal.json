@@ -36,6 +36,13 @@
       "when": 1793978675580,
       "tag": "0004_daily_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1794824844930,
+      "tag": "0005_setup_state",
+      "breakpoints": true
     }
   ]
 }
