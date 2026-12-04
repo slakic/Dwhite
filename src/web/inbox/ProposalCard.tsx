@@ -128,7 +128,12 @@ export function ProposalCard(props: Props) {
           <button type="submit" disabled={props.busy || !answer.trim()} className="rounded bg-stone-800 px-2.5 py-1 text-white disabled:opacity-50">
             Answer
           </button>
-          <button type="button" disabled={props.busy} className="rounded px-2 py-1 text-stone-600 hover:bg-stone-100" onClick={props.onReject}>
+          <button
+            type="button"
+            disabled={props.busy}
+            className="rounded border border-red-300 bg-white px-2 py-1 text-red-700 hover:bg-red-50 hover:border-red-400 disabled:opacity-50"
+            onClick={props.onReject}
+          >
             Dismiss
           </button>
         </form>
@@ -174,7 +179,7 @@ export function ProposalCard(props: Props) {
               <button
                 type="button"
                 disabled={props.busy}
-                className="ml-auto rounded px-2.5 py-1 text-stone-600 hover:bg-red-50 hover:text-red-800"
+                className="rounded border border-red-300 bg-white px-2.5 py-1 text-red-700 hover:bg-red-50 hover:border-red-400 disabled:opacity-50"
                 onClick={props.onReject}
               >
                 Reject

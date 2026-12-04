@@ -150,7 +150,7 @@ export function InboxPanel({ stickies, threshold, onPreview, onClose }: Props) {
                     </button>
                     <button
                       type="button"
-                      className="whitespace-nowrap rounded px-2 py-1 text-stone-600 hover:bg-red-50 hover:text-red-800"
+                      className="whitespace-nowrap rounded border border-red-300 bg-white px-2 py-1 text-red-700 hover:bg-red-50 hover:border-red-400"
                       onClick={() => void rejectAll(b)}
                     >
                       Reject all
