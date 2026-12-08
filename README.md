@@ -72,6 +72,21 @@ Claude Desktop starts Dwhite's MCP server over stdio in its own short-lived cont
 }
 ```
 
+The **Guide** tab in Dwhite has these steps with copy buttons and fills in your own `docker.exe` path.
+
+### ChatGPT desktop
+
+The ChatGPT desktop app can also use Dwhite (local STDIO servers don't work on chatgpt.com). In the app open **Settings → MCP servers → Add server**, name it `dwhite`, choose **STDIO**, and use the same command and arguments as above. Or add it to `%USERPROFILE%\.codex\config.toml`, which the app shares with Codex:
+
+```toml
+[mcp_servers.dwhite]
+command = 'C:\Program Files\Docker\Docker\resources\bin\docker.exe'
+args = ["run", "--rm", "-i", "--init", "--no-healthcheck", "--network", "none", "--label", "dwhite.role=mcp", "-v", "dwhite_dwhite-data:/data", "dwhite:local", "node", "dist/server/mcp/stdio.js"]
+startup_timeout_sec = 30
+```
+
+ChatGPT has no Dwhite prompt menu: use the What's new, Review today and End of day buttons and paste the copied request. OpenAI's MCP support is still changing, so check their docs if the menus differ.
+
 Tools:
 
 - Read: `get_context`, `get_today`, `list_stickies`, `get_sticky`, `search_stickies`, `get_activity`, `find_by_source`, `list_proposals`.

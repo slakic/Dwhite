@@ -10,6 +10,7 @@ import { WhatsNew } from "./header/WhatsNew";
 import { TodayStrip } from "./today/TodayStrip";
 import { ReviewsView } from "./reviews/ReviewsView";
 import { WelcomeView } from "./setup/WelcomeView";
+import { GuideView } from "./guide/GuideView";
 import { entryScriptFromHtml } from "../shared/version";
 
 /** The entry script this tab loaded; null under the Vite dev server (no hashed bundle). */
@@ -23,9 +24,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 
-type View = "board" | "archive" | "reviews" | "about";
+type View = "board" | "archive" | "reviews" | "about" | "guide";
 
-const VIEW_LABELS: Record<View, string> = { board: "Board", archive: "Archive", reviews: "Reviews", about: "About me" };
+const VIEW_LABELS: Record<View, string> = { board: "Board", archive: "Archive", reviews: "Reviews", about: "About me", guide: "Guide" };
 
 export function App() {
   return (
@@ -103,7 +104,7 @@ function Shell() {
       <header className="flex items-center gap-4 px-4 h-11 bg-white border-b border-stone-300 shrink-0">
         <h1 className="font-semibold">Dwhite</h1>
         <nav className="flex gap-1" aria-label="Views">
-          {(["board", "archive", "reviews", "about"] as const).map((v) => (
+          {(["board", "archive", "reviews", "about", "guide"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -168,6 +169,7 @@ function Shell() {
           {view === "reviews" && <ReviewsView />}
           {view === "archive" && <ArchiveView selectedId={selectedId} onSelect={setSelectedId} />}
           {view === "about" && <AboutView />}
+          {view === "guide" && <GuideView />}
         </main>
         {selectedId !== null && (
           <DetailPanel key={selectedId} id={selectedId} threshold={threshold} onClose={closePanel} onCompleted={onCompleted} />
