@@ -100,3 +100,11 @@ describe("sticky API", () => {
     expect((await call("DELETE", "/api/stickies/abc")).status).toBe(400);
   });
 });
+
+describe("create with details", () => {
+  it("stores details given at creation", async () => {
+    const res = await call("POST", "/api/stickies", { summary: "Short", details: "The whole long text", x: 100, y: 100 });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as StickyDto).details).toBe("The whole long text");
+  });
+});

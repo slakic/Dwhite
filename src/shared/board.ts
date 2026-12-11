@@ -16,6 +16,19 @@ export const STICKY_HEIGHT = 110;
 export const DEFAULT_THRESHOLD = 4;
 export const MAX_SUMMARY_LENGTH = 80;
 
+/**
+ * Splits text typed into a new sticky that is longer than a summary may be: the summary
+ * becomes its start, cut at a word and ended with "…", and the details keep the whole text.
+ */
+export function splitSummary(text: string, max = MAX_SUMMARY_LENGTH): { summary: string; details?: string } {
+  const value = text.trim();
+  if (value.length <= max) return { summary: value };
+  let cut = value.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  if (space > max / 2) cut = cut.slice(0, space);
+  return { summary: `${cut.trimEnd()}…`, details: value };
+}
+
 export interface QuadrantInfo {
   id: Quadrant;
   number: 1 | 2 | 3 | 4;

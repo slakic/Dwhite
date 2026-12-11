@@ -65,8 +65,8 @@ export const api = {
     const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));
     return request<ArchiveItemDto[]>("GET", `/api/archive?${qs}`);
   },
-  create: (summary: string, x: number, y: number) =>
-    request<StickyDto>("POST", "/api/stickies", { summary, x, y }),
+  create: (summary: string, x: number, y: number, details?: string) =>
+    request<StickyDto>("POST", "/api/stickies", { summary, details, x, y }),
   move: (id: number, x: number, y: number) =>
     request<StickyDto>("PUT", `/api/stickies/${id}/position`, { x, y }),
   update: (id: number, patch: UpdateStickyInput) => request<StickyDto>("PATCH", `/api/stickies/${id}`, patch),

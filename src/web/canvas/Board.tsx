@@ -21,6 +21,7 @@ import {
   STICKY_HEIGHT,
   STICKY_WIDTH,
   quadrantAtSticky,
+  splitSummary,
 } from "../../shared/board";
 import { QuadrantLayer } from "./QuadrantLayer";
 import { StickyNode, type StickyNodeType } from "./StickyNode";
@@ -72,7 +73,10 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
   );
 
   const create = useMutation({
-    mutationFn: (v: { summary: string; x: number; y: number }) => api.create(v.summary, v.x, v.y),
+    mutationFn: (v: { text: string; x: number; y: number }) => {
+      const { summary, details } = splitSummary(v.text);
+      return api.create(summary, v.x, v.y, details);
+    },
     onSuccess: (s) => {
       updateCache((all) => [...all, s]);
       setDraft(null);
@@ -172,7 +176,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
         data: {
           summary: "",
           draft: true,
-          onCommit: (summary) => create.mutate({ summary, ...draft }),
+          onCommit: (text) => create.mutate({ text, ...draft }),
           onCancel: () => setDraft(null),
           onComplete: () => {},
           onDelete: () => setDraft(null),

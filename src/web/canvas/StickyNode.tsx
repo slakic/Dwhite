@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { MAX_DETAILS_LENGTH } from "../../shared/api";
 import { MAX_SUMMARY_LENGTH, STICKY_HEIGHT, STICKY_WIDTH } from "../../shared/board";
 import { deadlineLabel } from "../format";
 
@@ -96,7 +97,9 @@ export function StickyNode({ data }: NodeProps<StickyNodeType>) {
           ref={inputRef}
           aria-label="Sticky summary"
           className="nodrag nowheel w-full h-full resize-none bg-transparent outline-none text-[15px] leading-snug"
-          maxLength={MAX_SUMMARY_LENGTH}
+          // A new sticky takes any length: Board keeps the start as the summary and the whole text as details.
+          maxLength={data.draft ? MAX_DETAILS_LENGTH : MAX_SUMMARY_LENGTH}
+          title={data.draft ? `Text past ${MAX_SUMMARY_LENGTH} characters goes to the details` : undefined}
           placeholder="What needs doing?"
           value={text}
           onChange={(e) => setText(e.target.value.replace(/\n/g, " "))}

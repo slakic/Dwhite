@@ -172,7 +172,7 @@ export function createSticky(db: Queryable, userId: number, input: CreateStickyI
   return db.transaction((tx) => {
     const { id } = tx
       .insert(stickies)
-      .values({ userId, summary: input.summary, ...clampIntoQuadrant(input.x, input.y, quadrant), ...scores })
+      .values({ userId, summary: input.summary, details: input.details ?? "", ...clampIntoQuadrant(input.x, input.y, quadrant), ...scores })
       .returning({ id: stickies.id })
       .get();
     logActivity(tx, userId, id, "created", { quadrant, ...scores });

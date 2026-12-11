@@ -16,7 +16,12 @@ const project = z
   .max(MAX_PROJECT_LENGTH)
   .transform((v) => (v === "" ? null : v));
 
-export const createStickyInput = z.object({ summary: summarySchema, x: coordinate, y: coordinate });
+export const createStickyInput = z.object({
+  summary: summarySchema,
+  details: z.string().max(MAX_DETAILS_LENGTH).optional(),
+  x: coordinate,
+  y: coordinate,
+});
 export const moveStickyInput = z.object({ x: coordinate, y: coordinate });
 export const updateStickyInput = z
   .object({

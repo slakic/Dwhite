@@ -11,6 +11,7 @@ import {
   quadrantAtSticky,
   quadrantOf,
   rescoreForQuadrant,
+  splitSummary,
 } from "../src/shared/board.js";
 
 describe("quadrantOf (threshold 4)", () => {
@@ -103,5 +104,25 @@ describe("rescoreForQuadrant (boundary crossing)", () => {
           const s = rescoreForQuadrant(u, i, q);
           expect(quadrantOf(s.urgency, s.importance)).toBe(q);
         }
+  });
+});
+
+describe("splitSummary", () => {
+  it("keeps short text as the summary only", () => {
+    expect(splitSummary("  Call Ralf  ")).toEqual({ summary: "Call Ralf" });
+    expect(splitSummary("x".repeat(80))).toEqual({ summary: "x".repeat(80) });
+  });
+
+  it("cuts long text at a word and keeps the whole text as details", () => {
+    const text = "Schedule a meeting to refine all the changes and bugs that came from the CxMaestro changes";
+    const { summary, details } = splitSummary(text);
+    expect(summary).toBe("Schedule a meeting to refine all the changes and bugs that came from the…");
+    expect(summary.length).toBeLessThanOrEqual(80);
+    expect(details).toBe(text);
+  });
+
+  it("cuts mid-word when there is no space near the limit", () => {
+    const { summary } = splitSummary("a".repeat(120));
+    expect(summary).toBe(`${"a".repeat(79)}…`);
   });
 });

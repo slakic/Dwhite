@@ -94,3 +94,22 @@ test("each sticky shows its number on the card", async ({ page, request }) => {
   const sticky = page.getByTestId("sticky").filter({ hasText: "Numbered sticky" });
   await expect(sticky.getByTestId("sticky-number")).toHaveText(`#${s.id}`);
 });
+
+test("a long text typed into a new sticky is kept: the start becomes the summary, the whole text the details", async ({ page, request }) => {
+  const text =
+    "Schedule a meeting to refine all the changes and bugs that came from the CxMaestro changes with the whole CxO Core team";
+  expect(text.length).toBeGreaterThan(80);
+  await page.goto("/");
+  const doBox = (await page.getByTestId("quadrant-do").boundingBox())!;
+  await page.mouse.dblclick(doBox.x + doBox.width * 0.3, doBox.y + doBox.height * 0.3);
+  const input = page.getByLabel("Sticky summary");
+  await expect(input).toBeFocused();
+  await input.pressSequentially(text);
+  await expect(input).toHaveValue(text);
+  await input.press("Enter");
+
+  const summary = "Schedule a meeting to refine all the changes and bugs that came from the…";
+  await expect(page.getByTestId("sticky").filter({ hasText: summary })).toBeVisible();
+  const board = (await (await request.get("/api/board")).json()) as { stickies: { summary: string; details: string }[] };
+  expect(board.stickies.find((s) => s.summary === summary)?.details).toBe(text);
+});
