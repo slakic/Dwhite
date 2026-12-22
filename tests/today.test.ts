@@ -35,7 +35,7 @@ describe("getToday", () => {
     const c = sticky("Focus tomorrow");
     for (const s of [a, b]) setFocus(db, U, s.id, today());
     setFocus(db, U, c.id, addDays(today(), 1));
-    completeSticky(db, U, b.id);
+    completeSticky(db, U, b.id, "Finished");
 
     const overdue = sticky("Overdue");
     const in3 = sticky("Due in 3 days");

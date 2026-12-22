@@ -325,7 +325,10 @@ export function updateSticky(
   });
 }
 
-export function completeSticky(db: Queryable, userId: number, id: number, meta: ChangeMeta = MANUAL): StickyDto {
+/** Closing needs a comment; it is kept in the history with the "completed" entry. */
+export function completeSticky(db: Queryable, userId: number, id: number, comment: string, meta: ChangeMeta = MANUAL): StickyDto {
+  const text = comment.trim();
+  if (!text) throw new DomainError("invalid_state", "A closing comment is required");
   return db.transaction((tx) => {
     findSticky(tx, userId, id, ["open"]);
     const now = nowIso();
@@ -333,7 +336,7 @@ export function completeSticky(db: Queryable, userId: number, id: number, meta: 
       .set({ status: "done", completedAt: now, updatedAt: now, lastTouchedAt: now })
       .where(eq(stickies.id, id))
       .run();
-    logActivity(tx, userId, id, "completed", {}, meta);
+    logActivity(tx, userId, id, "completed", { comment: text }, meta);
     return reload(tx, userId, id);
   });
 }

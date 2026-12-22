@@ -85,15 +85,32 @@ describe("editing in the detail panel", () => {
 describe("completion and archive", () => {
   it("done leaves the board, reopen restores the last position", async () => {
     const s = await create("Finish report", 300, 200);
-    const done = (await call<StickyDto>("POST", `/api/stickies/${s.id}/complete`)).body;
+    const done = (await call<StickyDto>("POST", `/api/stickies/${s.id}/complete`, { comment: "Finished" })).body;
     expect(done.status).toBe("done");
     expect(done.completedAt).toBeTruthy();
     expect((await call<BoardDto>("GET", "/api/board")).body.stickies).toEqual([]);
-    expect((await call("POST", `/api/stickies/${s.id}/complete`)).status).toBe(404);
+    expect((await call("POST", `/api/stickies/${s.id}/complete`, { comment: "Finished" })).status).toBe(404);
 
     const reopened = (await call<StickyDto>("POST", `/api/stickies/${s.id}/reopen`)).body;
     expect(reopened).toMatchObject({ status: "open", completedAt: null, x: 300, y: 200 });
     expect(types()).toEqual(["created", "completed", "reopened"]);
+  });
+
+  it("requires a comment to close a sticky and keeps it in the history", async () => {
+    const s = await create("Close with a note");
+    for (const body of [undefined, {}, { comment: "" }, { comment: "  \n " }, { comment: "x".repeat(2001) }]) {
+      expect((await call("POST", `/api/stickies/${s.id}/complete`, body)).status).toBe(400);
+    }
+    expect(types()).toEqual(["created"]);
+
+    await call("POST", `/api/stickies/${s.id}/complete`, { comment: "  Sent to Ana,\nshe approved it " });
+    await call("POST", `/api/stickies/${s.id}/reopen`);
+    await call("POST", `/api/stickies/${s.id}/complete`, { comment: "Second round done" });
+    const detail = (await call<StickyDetailDto>("GET", `/api/stickies/${s.id}`)).body;
+    expect(detail.activity.filter((a) => a.type === "completed").map((a) => a.data)).toEqual([
+      { comment: "Second round done" },
+      { comment: "Sent to Ana,\nshe approved it" },
+    ]);
   });
 
   it("finds done stickies by summary, details, project and source title, with prefixes", async () => {
@@ -102,7 +119,7 @@ describe("completion and archive", () => {
     const b = await create("Unrelated");
     await call("POST", `/api/stickies/${b.id}/sources`, { url: "https://example.slack.com/archives/C1/p1", title: "Thread with Ana" });
     const open = await create("Still open reconciliation");
-    for (const s of [a, b]) await call("POST", `/api/stickies/${s.id}/complete`);
+    for (const s of [a, b]) await call("POST", `/api/stickies/${s.id}/complete`, { comment: "Finished" });
 
     expect((await archive("?q=reconcil")).map((i) => i.sticky.id)).toEqual([a.id]);
     expect((await archive("?q=ana")).map((i) => i.sticky.id)).toEqual([b.id]);
@@ -116,7 +133,7 @@ describe("completion and archive", () => {
 
   it("filters by completion time range", async () => {
     const s = await create("Dated");
-    await call("POST", `/api/stickies/${s.id}/complete`);
+    await call("POST", `/api/stickies/${s.id}/complete`, { comment: "Finished" });
     const past = "2000-01-01T00:00:00.000Z";
     const future = "2100-01-01T00:00:00.000Z";
     expect((await archive(`?from=${past}&to=${future}`)).length).toBe(1);
@@ -126,7 +143,7 @@ describe("completion and archive", () => {
 
   it("deleting a done sticky removes it from search", async () => {
     const s = await create("Ephemeral thing");
-    await call("POST", `/api/stickies/${s.id}/complete`);
+    await call("POST", `/api/stickies/${s.id}/complete`, { comment: "Finished" });
     expect((await call("DELETE", `/api/stickies/${s.id}`)).status).toBe(204);
     expect(await archive("?q=ephemeral")).toEqual([]);
   });

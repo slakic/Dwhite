@@ -12,11 +12,11 @@ interface Props {
   id: number;
   threshold: number;
   onClose: () => void;
-  /** Called after the sticky is marked done, so the caller can offer Undo. */
-  onCompleted: (id: number, summary: string) => void;
+  /** Asks for the closing comment, then marks the sticky done. */
+  onRequestDone: (id: number, summary: string) => void;
 }
 
-export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
+export function DetailPanel({ id, threshold, onClose, onRequestDone }: Props) {
   const detail = useQuery({ queryKey: keys.detail(id), queryFn: () => api.detail(id) });
   const refresh = useRefreshAll();
   const [error, setError] = useState<string | null>(null);
@@ -28,15 +28,6 @@ export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
   const onError = (e: Error) => setError(e.message);
 
   const update = useMutation({ mutationFn: (p: UpdateStickyInput) => api.update(id, p), onSuccess, onError });
-  const complete = useMutation({
-    mutationFn: () => api.complete(id),
-    onSuccess: (s) => {
-      onSuccess();
-      onCompleted(s.id, s.summary);
-      onClose();
-    },
-    onError,
-  });
   const reopen = useMutation({ mutationFn: () => api.reopen(id), onSuccess, onError });
   const today = useQuery({ queryKey: keys.today, queryFn: api.today });
   const focus = useMutation({ mutationFn: (date: string | null) => api.setFocus(id, date), onSuccess, onError });
@@ -95,7 +86,7 @@ export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
               <button
                 type="button"
                 className="rounded bg-emerald-600 text-white px-3 py-1.5 text-sm hover:bg-emerald-700"
-                onClick={() => complete.mutate()}
+                onClick={() => onRequestDone(id, detail.data.sticky.summary)}
               >
                 ✓ Mark done
               </button>
@@ -311,7 +302,12 @@ function PanelBody({
           {detail.activity.map((a) => (
             <li key={a.id} className="flex gap-2">
               <span className="text-stone-400 shrink-0 tabular-nums">{dateTimeLabel(a.at)}</span>
-              <span className="text-stone-700">{describeActivity(a)}</span>
+              <div className="min-w-0 text-stone-700">
+                {describeActivity(a)}
+                {a.type === "completed" && typeof a.data?.comment === "string" && (
+                  <p className="mt-0.5 whitespace-pre-wrap break-words rounded bg-emerald-50 px-2 py-1 text-emerald-900">{a.data.comment}</p>
+                )}
+              </div>
             </li>
           ))}
         </ol>

@@ -6,6 +6,7 @@ import { ArchiveView } from "./archive/ArchiveView";
 import { TimelineView } from "./timeline/TimelineView";
 import { AboutView, useReportTimeZone } from "./about/AboutView";
 import { DetailPanel } from "./panels/DetailPanel";
+import { CloseStickyDialog } from "./components/CloseStickyDialog";
 import { InboxPanel } from "./inbox/InboxPanel";
 import { WhatsNew } from "./header/WhatsNew";
 import { TodayStrip } from "./today/TodayStrip";
@@ -43,6 +44,8 @@ function Shell() {
   const [view, setView] = useState<View>("board");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [undo, setUndo] = useState<{ id: number; summary: string } | null>(null);
+  /** The sticky waiting for its closing comment. */
+  const [closing, setClosing] = useState<{ id: number; summary: string } | null>(null);
   const board = useQuery({ queryKey: keys.board, queryFn: api.board });
   const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile });
   const refresh = useRefreshAll();
@@ -73,7 +76,8 @@ function Shell() {
     setPreview(EMPTY_PREVIEW);
   }, []);
 
-  const onCompleted = useCallback((id: number, summary: string) => setUndo({ id, summary }), []);
+  const requestDone = useCallback((id: number, summary: string) => setClosing({ id, summary }), []);
+  const cancelDone = useCallback(() => setClosing(null), []);
   const closePanel = useCallback(() => setSelectedId(null), []);
 
   const switchView = (v: View) => {
@@ -163,7 +167,7 @@ function Shell() {
             <div className="flex h-full flex-col">
               <TodayStrip onSelect={setSelectedId} />
               <div className="min-h-0 flex-1">
-                <Board selectedId={selectedId} onSelect={setSelectedId} onCompleted={onCompleted} preview={inboxOpen ? preview : EMPTY_PREVIEW} />
+                <Board selectedId={selectedId} onSelect={setSelectedId} onRequestDone={requestDone} preview={inboxOpen ? preview : EMPTY_PREVIEW} />
               </div>
             </div>
           )}
@@ -174,9 +178,21 @@ function Shell() {
           {view === "guide" && <GuideView />}
         </main>
         {selectedId !== null && (
-          <DetailPanel key={selectedId} id={selectedId} threshold={threshold} onClose={closePanel} onCompleted={onCompleted} />
+          <DetailPanel key={selectedId} id={selectedId} threshold={threshold} onClose={closePanel} onRequestDone={requestDone} />
         )}
       </div>
+      {closing && (
+        <CloseStickyDialog
+          {...closing}
+          onCancel={cancelDone}
+          onClosed={(s) => {
+            setClosing(null);
+            setSelectedId((cur) => (cur === s.id ? null : cur));
+            setUndo({ id: s.id, summary: s.summary });
+            refresh(s.id);
+          }}
+        />
+      )}
       {undo && (
         <div
           role="status"

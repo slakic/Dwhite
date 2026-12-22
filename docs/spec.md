@@ -61,7 +61,8 @@ Detail panel (opens on click), all fields optional except summary:
 
 ### 4.3 Completion and archive
 - **[Confirmed]** The only outcome is **Done**. Done stickies leave the canvas and go to the archive.
-- **[Proposed]** "Eliminate" is handled by marking a task done (with an optional note "eliminated") or by deleting it. Delete is permanent and asks for confirmation; it exists for mistakes and noise.
+- **[Confirmed]** Closing a sticky requires a comment, kept in its history. For an accepted `complete` proposal it is the user's comment, or Claude's evidence if they leave it as is. Merging and deleting need no comment.
+- **[Proposed]** "Eliminate" is handled by marking a task done (with the closing comment "eliminated") or by deleting it. Delete is permanent and asks for confirmation; it exists for mistakes and noise.
 - Archive is a searchable list (full-text over summary, details, project, source titles), filterable by completion date and project. Archived stickies can be reopened.
 
 ### 4.4 Proposal inbox and review
@@ -95,7 +96,7 @@ The summary is split into two labeled parts:
 | F1 | Create a sticky manually by double-clicking a quadrant or via a "+ Sticky" button; summary is the only required field. |
 | F2 | Drag stickies freely; position persists across reloads. Crossing a quadrant boundary updates scores per §4.1. |
 | F3 | Edit all sticky fields in a detail panel; changing scores moves the sticky to the matching quadrant. |
-| F4 | Mark done, reopen, delete (with confirmation). |
+| F4 | Mark done (a closing comment is required and kept in the history), reopen, delete (with confirmation). |
 | F5 | Archive list with full-text search and date/project filters. |
 | F6 | Today strip: focus items, deadlines ≤3 days, neglected ≥14 days, inbox count. |
 | F7 | "About me" page, editable in Dwhite, readable by Claude via MCP. |

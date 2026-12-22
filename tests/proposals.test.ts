@@ -222,6 +222,21 @@ describe("accepting each kind", () => {
     const d = getStickyDetail(db, U, s.id);
     expect(d.sticky.status).toBe("done");
     expect(d.sources[0]!.title).toBe("DEV-42");
+    // Without a comment of the user's own, the evidence is the closing comment.
+    expect(d.activity.find((a) => a.type === "completed")!.data).toEqual({ comment: "DEV-42 was resolved" });
+  });
+
+  it("complete: the user's own comment replaces the evidence, and one of them is required", () => {
+    const s = manual("Close DEV-43");
+    const own = submitOne({ kind: "complete", stickyId: s.id, rationale: "DEV-43 was resolved" });
+    accept(own, { edits: { comment: "Released in 2.1" } });
+    expect(getStickyDetail(db, U, s.id).activity.find((a) => a.type === "completed")!.data).toEqual({ comment: "Released in 2.1" });
+
+    const t = manual("No evidence", 400);
+    const bare = submitOne({ kind: "complete", stickyId: t.id, rationale: "" });
+    expect(accept(bare)).toMatchObject({ ok: false, status: "pending", error: expect.stringContaining("comment") });
+    expect(peekSticky(db, U, t.id)!.status).toBe("open");
+    expect(accept(bare, { edits: { comment: "Dropped" } }).ok).toBe(true);
   });
 
   it("set_focus: sets exactly these stickies for the day, warns over the limit, supersedes earlier plans", () => {

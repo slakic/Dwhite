@@ -53,8 +53,20 @@ test("details, rescoring, done, archive search and reopen", async ({ page, reque
   await expect(panel.getByText("Moved Do → Schedule", { exact: false })).toBeVisible();
   const beforeDone = await getSticky(request, created.id);
 
+  // Done needs a comment; cancelling leaves the sticky open.
+  const dialog = page.getByRole("dialog", { name: "Mark done" });
+  await panel.getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog.getByRole("button", { name: "Mark done" })).toBeDisabled();
+  await dialog.getByLabel("Closing comment").fill("   ");
+  await expect(dialog.getByRole("button", { name: "Mark done" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sticky).toBeVisible();
+
   // Done: leaves the board, offers undo.
   await panel.getByRole("button", { name: "Mark done" }).click();
+  await dialog.getByLabel("Closing comment").fill("Paid by bank transfer");
+  await dialog.getByRole("button", { name: "Mark done" }).click();
   await expect(sticky).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Done: Pay the vendor");
 
@@ -68,6 +80,7 @@ test("details, rescoring, done, archive search and reopen", async ({ page, reque
   await expect(item).toHaveCount(0);
   await page.getByLabel("Search archive").fill("accounting");
   await item.click();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Marked done" })).toContainText("Paid by bank transfer");
 
   // Reopen from the archive: back on the board at its last position.
   await panel.getByRole("button", { name: "Reopen" }).click();
@@ -84,6 +97,16 @@ test("mark done from the sticky and undo", async ({ page, request }) => {
   const sticky = page.getByTestId("sticky").filter({ hasText: "Undo me" });
   await sticky.hover();
   await sticky.getByRole("button", { name: "Mark done" }).click();
+  const comment = page.getByLabel("Closing comment");
+  await expect(comment).toBeFocused();
+  await comment.press("Escape");
+  await expect(comment).toHaveCount(0);
+  await expect(sticky).toBeVisible();
+
+  await sticky.hover();
+  await sticky.getByRole("button", { name: "Mark done" }).click();
+  await comment.fill("Closed by mistake");
+  await comment.press("Control+Enter");
   await expect(sticky).toHaveCount(0);
   await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
   await expect(sticky).toBeVisible();

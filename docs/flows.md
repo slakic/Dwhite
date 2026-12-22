@@ -36,7 +36,8 @@ Scan only some sources: just name them in the prompt. Scope to a project: "…re
 1. Inbox panel lists pending proposals grouped by batch (newest first), each showing kind, summary, quadrant, rationale, source links, warnings.
 2. Hovering or selecting a proposal shows its faded preview on the canvas (ghost sticky, or dashed arrow from current to proposed position).
 3. Per proposal: **Accept** · **Edit** (opens the same form as the detail panel, prefilled) then accept · **Reject**.
-4. Per batch: **Accept all** (skips proposals with warnings unless confirmed) · **Reject all**.
+   A `complete` proposal shows its closing comment, filled with Claude's evidence, to keep or rewrite; it can't be empty.
+4. Per batch: **Accept all** (skips questions, `complete` proposals and ones with warnings) · **Reject all**.
 5. Accepting applies the change in one transaction and logs `origin = proposal #id`.
 
 **In Claude chat:**
@@ -54,7 +55,7 @@ Stale proposals: if the target sticky changed or was completed after a proposal 
 
 ## 5. Completing and finding archived tasks
 
-1. Click the check on a sticky (or **Mark done** in its panel). It fades out; the log records `completed`.
+1. Click the check on a sticky (or **Mark done** in its panel). Write the closing comment it asks for (required). The sticky leaves the board; the log records `completed` with the comment, shown in the sticky's history.
 2. Open **Archive** → search box (full text) + filters (completed between, project).
 3. Open an archived item to read it; **Reopen** puts it back on the canvas at its last position.
 4. Open **Timeline** to see how long stickies took: one bar per sticky from created to done, with a gap where it was closed and reopened. Range, show archived, group by quadrant or project. It shows progression only, so deadlines are left out.

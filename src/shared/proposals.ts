@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_SUMMARY_LENGTH } from "./board.js";
-import { MAX_DETAILS_LENGTH, MAX_PROJECT_LENGTH, MAX_SOURCE_TITLE_LENGTH } from "./api.js";
+import { closingComment, MAX_DETAILS_LENGTH, MAX_PROJECT_LENGTH, MAX_SOURCE_TITLE_LENGTH } from "./api.js";
 
 export const SCANNABLE_SOURCES = ["slack", "tldv", "youtrack", "gmail", "gcal", "other"] as const;
 export const MAX_FOCUS_STICKIES = 10;
@@ -87,6 +87,9 @@ export const completeProposal = z.object({
   kind: z.literal("complete"),
   stickyId,
   rationale: rationale.describe("Evidence that the work is done, e.g. the issue was closed."),
+  comment: closingComment
+    .optional()
+    .describe("The user's own closing comment, if they gave one. Otherwise the rationale is kept as the closing comment."),
   sources: sources.optional(),
 });
 
@@ -155,6 +158,7 @@ export const proposalEdits = z
     project: project.nullable(),
     stickyIds: z.array(stickyId).min(1).max(MAX_FOCUS_STICKIES),
     answer: z.string().trim().min(1).max(2000),
+    comment: closingComment.describe("Closing comment for a complete proposal; replaces its rationale in the history."),
   })
   .partial();
 export type ProposalEdits = z.infer<typeof proposalEdits>;

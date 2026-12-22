@@ -11,8 +11,8 @@ test("timeline: bars, reopened gap, filters and grouping", async ({ page, reques
   const done = await add("Timeline done", 20, "Alpha");
   const again = await add("Timeline reopened", 240, "Beta");
   await add("Timeline open", 460);
-  await request.post(`/api/stickies/${done}/complete`);
-  await request.post(`/api/stickies/${again}/complete`);
+  await request.post(`/api/stickies/${done}/complete`, { data: { comment: "Finished" } });
+  await request.post(`/api/stickies/${again}/complete`, { data: { comment: "Finished" } });
   await request.post(`/api/stickies/${again}/reopen`);
 
   await page.goto("/");
@@ -48,6 +48,8 @@ test("timeline: bars, reopened gap, filters and grouping", async ({ page, reques
   // A row opens the sticky; marking it done there updates its bar.
   await row("Timeline open").click();
   await page.getByRole("button", { name: "✓ Mark done" }).click();
+  await page.getByLabel("Closing comment").fill("Finished");
+  await page.getByRole("dialog").getByRole("button", { name: "Mark done" }).click();
   await expect(row("Timeline open")).toHaveAttribute("data-status", "done");
 });
 

@@ -67,7 +67,7 @@ const EDITABLE: Record<ProposalRow["kind"], string[]> = {
   update: ["summary", "details", "appendDetails", "deadline", "project"],
   move: ["urgency", "importance"],
   merge: ["summary"],
-  complete: [],
+  complete: ["comment"],
   set_focus: ["stickyIds"],
   question: [],
 };
@@ -453,7 +453,7 @@ function applyInput(
     case "complete": {
       const refs = resolveSources(db, userId, p.sources, p.stickyId, force, notes);
       attachAll(db, userId, p.stickyId, refs, meta);
-      completeSticky(db, userId, p.stickyId, meta);
+      completeSticky(db, userId, p.stickyId, p.comment ?? p.rationale, meta);
       return p.stickyId;
     }
     case "merge":

@@ -36,12 +36,13 @@ const BOARD_BOUNDS = { x: 0, y: 0, width: 2 * QUADRANT_WIDTH, height: 2 * QUADRA
 interface BoardProps {
   selectedId: number | null;
   onSelect: (id: number | null) => void;
-  onCompleted: (id: number, summary: string) => void;
+  /** Asks for the closing comment, then marks the sticky done. */
+  onRequestDone: (id: number, summary: string) => void;
   /** Proposal preview from the inbox (ghost stickies, arrows, highlights). */
   preview?: BoardPreview;
 }
 
-export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVIEW }: BoardProps) {
+export function Board({ selectedId, onSelect, onRequestDone, preview = EMPTY_PREVIEW }: BoardProps) {
   const queryClient = useQueryClient();
   const { screenToFlowPosition, fitBounds } = useReactFlow();
   const board = useQuery({ queryKey: keys.board, queryFn: api.board });
@@ -106,18 +107,6 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
     onError: onFailure,
   });
 
-  const complete = useMutation({
-    mutationFn: (id: number) => api.complete(id),
-    onSuccess: (s) => {
-      updateCache((all) => all.filter((x) => x.id !== s.id));
-      void queryClient.invalidateQueries({ queryKey: keys.archive });
-      void queryClient.invalidateQueries({ queryKey: keys.today });
-      if (selectedId === s.id) onSelect(null);
-      onCompleted(s.id, s.summary);
-    },
-    onError: onFailure,
-  });
-
   const remove = useMutation({
     mutationFn: (id: number) => api.remove(id),
     onSuccess: (_, id) => {
@@ -157,7 +146,7 @@ export function Board({ selectedId, onSelect, onCompleted, preview = EMPTY_PREVI
         focus: Boolean(todayDate && s.focusDate === todayDate),
         onCommit: (summary) => rename.mutate({ id: s.id, summary }),
         onCancel: () => {},
-        onComplete: () => complete.mutate(s.id),
+        onComplete: () => onRequestDone(s.id, s.summary),
         onDelete: () => {
           if (window.confirm(`Delete "${s.summary}"? This cannot be undone.`)) remove.mutate(s.id);
         },

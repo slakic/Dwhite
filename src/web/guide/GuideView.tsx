@@ -137,7 +137,7 @@ export function GuideView() {
               <li>Double-click inside a quadrant to add a sticky; Enter saves, Esc cancels.</li>
               <li>Drag a sticky into another quadrant to rescore it. Double-click it to edit the summary.</li>
               <li>Click a sticky for details: scores, deadline, project, notes, source links and history.</li>
-              <li>Hover and click ✓ (or “Mark done”) to complete it; Undo appears for a moment. Done stickies go to <strong>Archive</strong>.</li>
+              <li>Hover and click ✓ (or “Mark done”) to complete it, and write the closing comment it asks for; it is kept in the history. Undo appears for a moment. Done stickies go to <strong>Archive</strong>.</li>
               <li><strong>Timeline</strong> shows how long each sticky was open, from created to done, by quadrant or by project.</li>
               <li>
                 The <strong>Today</strong> strip shows today's focus, stickies due within 3 days or overdue, and ones untouched

@@ -24,6 +24,7 @@ import {
 import {
   addSourceInput,
   archiveQuery,
+  completeStickyInput,
   createStickyInput,
   moveStickyInput,
   updateProfileInput,
@@ -210,7 +211,10 @@ export function createApp(db: Db, options: AppOptions = {}) {
 
   app.get("/api/stickies/:id", (c) => c.json(getStickyDetail(db, currentUserId(), parseId(c), { includeMerged: true })));
 
-  app.post("/api/stickies/:id/complete", (c) => c.json(completeSticky(db, currentUserId(), parseId(c))));
+  app.post("/api/stickies/:id/complete", async (c) => {
+    const { comment } = await parseBody(c, completeStickyInput);
+    return c.json(completeSticky(db, currentUserId(), parseId(c), comment));
+  });
 
   app.post("/api/stickies/:id/reopen", (c) => c.json(reopenSticky(db, currentUserId(), parseId(c))));
 

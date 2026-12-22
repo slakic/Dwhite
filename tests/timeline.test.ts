@@ -29,7 +29,7 @@ function backdate(id: number, type: string, day: string, change: () => unknown) 
   db.update(activity).set({ at: at(day) }).where(eq(activity.id, row.id)).run();
   if (type === "completed") db.update(stickies).set({ completedAt: at(day) }).where(eq(stickies.id, id)).run();
 }
-const complete = (id: number, day: string) => backdate(id, "completed", day, () => completeSticky(db, U, id));
+const complete = (id: number, day: string) => backdate(id, "completed", day, () => completeSticky(db, U, id, "Finished"));
 const reopen = (id: number, day: string) => backdate(id, "reopened", day, () => reopenSticky(db, U, id));
 function merge(keep: number, absorb: number, day: string) {
   backdate(absorb, "merged", day, () => {

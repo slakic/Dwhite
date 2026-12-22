@@ -73,7 +73,7 @@ export const api = {
   move: (id: number, x: number, y: number) =>
     request<StickyDto>("PUT", `/api/stickies/${id}/position`, { x, y }),
   update: (id: number, patch: UpdateStickyInput) => request<StickyDto>("PATCH", `/api/stickies/${id}`, patch),
-  complete: (id: number) => request<StickyDto>("POST", `/api/stickies/${id}/complete`),
+  complete: (id: number, comment: string) => request<StickyDto>("POST", `/api/stickies/${id}/complete`, { comment }),
   reopen: (id: number) => request<StickyDto>("POST", `/api/stickies/${id}/reopen`),
   remove: (id: number) => request<void>("DELETE", `/api/stickies/${id}`),
   addSource: (id: number, url: string, title?: string) =>

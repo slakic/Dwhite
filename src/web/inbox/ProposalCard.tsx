@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { StickyDto } from "../../shared/api";
+import { MAX_COMMENT_LENGTH, type StickyDto } from "../../shared/api";
 import type { ProposalDto, ProposalEdits } from "../../shared/proposals";
 import { MAX_SUMMARY_LENGTH, quadrantInfo, quadrantOf } from "../../shared/board";
 import { ScoreRow } from "../components/ScoreRow";
@@ -17,7 +17,7 @@ const KIND_LABELS: Record<ProposalDto["kind"], { text: string; tone: string }> =
 
 /** Proposals that bulk "Accept all" skips because they need a closer look. */
 export function needsReview(p: ProposalDto): boolean {
-  return p.status === "stale" || p.kind === "question" || p.warnings.length > 0;
+  return p.status === "stale" || p.kind === "question" || p.kind === "complete" || p.warnings.length > 0;
 }
 
 interface Props {
@@ -39,6 +39,8 @@ export function ProposalCard(props: Props) {
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<ProposalEdits>({});
   const [answer, setAnswer] = useState("");
+  // Closing needs a comment: start from Claude's evidence, for the user to keep or rewrite.
+  const [comment, setComment] = useState(String(p.payload.comment ?? p.rationale));
   const kind = KIND_LABELS[p.kind];
   const stale = p.status === "stale";
 
@@ -110,6 +112,19 @@ export function ProposalCard(props: Props) {
         <EditForm p={p} stickies={stickies} threshold={threshold} edits={edits} onChange={changeEdits} />
       )}
 
+      {p.kind === "complete" && (
+        <label className="mt-2 block text-xs text-stone-600">
+          Closing comment
+          <textarea
+            className="mt-0.5 h-16 w-full rounded border border-stone-300 px-2 py-1 text-sm text-stone-900"
+            maxLength={MAX_COMMENT_LENGTH}
+            placeholder="What was the outcome?"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
+        </label>
+      )}
+
       {p.kind === "question" ? (
         <form
           className="mt-2 flex gap-1"
@@ -157,9 +172,9 @@ export function ProposalCard(props: Props) {
             <>
               <button
                 type="button"
-                disabled={props.busy}
+                disabled={props.busy || (p.kind === "complete" && !comment.trim())}
                 className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700 disabled:opacity-50"
-                onClick={() => props.onAccept(undefined, stale)}
+                onClick={() => props.onAccept(p.kind === "complete" ? { comment: comment.trim() } : undefined, stale)}
               >
                 {stale ? "Accept anyway" : "Accept"}
               </button>

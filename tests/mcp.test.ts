@@ -105,7 +105,7 @@ describe("MCP server", () => {
     expect(listed.find((s) => s.id === b.id)).toMatchObject({ quadrant: "schedule" });
     expect(listed.find((s) => s.id === b.id)!.detailsPreview.length).toBe(201);
 
-    await rest("POST", `/api/stickies/${a.id}/complete`);
+    await rest("POST", `/api/stickies/${a.id}/complete`, { comment: "Finished" });
     expect(await ids({})).toEqual([b.id]);
     expect(await ids({ status: "done" })).toEqual([a.id]);
   });
@@ -135,7 +135,7 @@ describe("MCP server", () => {
   it("search_stickies matches open and done stickies by prefix", async () => {
     const open = await create("Migrate the billing database");
     const done = await create("Billing invoice export");
-    await rest("POST", `/api/stickies/${done.id}/complete`);
+    await rest("POST", `/api/stickies/${done.id}/complete`, { comment: "Finished" });
     const search = async (args: Record<string, unknown>) =>
       (await tool<{ results: Array<{ id: number; match: string }> }>("search_stickies", args)).data.results;
     expect((await search({ query: "bill" })).map((r) => r.id).sort()).toEqual([open.id, done.id].sort());
@@ -148,7 +148,7 @@ describe("MCP server", () => {
     await rest("PUT", "/api/profile", { timezone: "Europe/Belgrade" });
     const kept = await create("Kept");
     const gone = await create("Gone");
-    await rest("POST", `/api/stickies/${kept.id}/complete`);
+    await rest("POST", `/api/stickies/${kept.id}/complete`, { comment: "Finished" });
     await rest("DELETE", `/api/stickies/${gone.id}`);
     // An old event outside today must not appear.
     db.insert(activity).values({ userId: DEFAULT_USER_ID, stickyId: kept.id, type: "edited", origin: "manual", at: "2020-01-01T10:00:00.000Z" }).run();

@@ -222,7 +222,7 @@ export function createMcpServer(db: Db, userId = DEFAULT_USER_ID): McpServer {
     {
       title: "Get activity",
       description:
-        "What was recorded in Dwhite on the given local day(s), grouped by sticky: created, edited, rescored/moved, completed, reopened, deleted, links added. Use for day summaries; this is the reliable record (activity in other tools is not included).",
+        "What was recorded in Dwhite on the given local day(s), grouped by sticky: created, edited, rescored/moved, completed (with the closing comment), reopened, deleted, links added. Use for day summaries; this is the reliable record (activity in other tools is not included).",
       inputSchema: {
         from: isoDay.optional().describe("First local day, default today."),
         to: isoDay.optional().describe("Last local day (inclusive), default same as from."),
@@ -268,7 +268,7 @@ export function createMcpServer(db: Db, userId = DEFAULT_USER_ID): McpServer {
     {
       title: "Submit proposals",
       description: `Proposes changes to the board for the user to review. Nothing changes until accepted.
-Kinds: create (new sticky with urgency/importance 1-5, rationale and sources), update (new info via appendDetails, or new sources, deadline, project), move (rescore), merge (fold a duplicate into a sticky), complete (evidence the work is done), set_focus (the day's top stickies, max focusLimit), question (when context is missing).
+Kinds: create (new sticky with urgency/importance 1-5, rationale and sources), update (new info via appendDetails, or new sources, deadline, project), move (rescore), merge (fold a duplicate into a sticky), complete (evidence the work is done; closing always records a comment: the user's own words in comment, else the rationale), set_focus (the day's top stickies, max focusLimit), question (when context is missing).
 Each proposal is validated on its own; failures are reported per index. Older pending proposals citing the same source are superseded.`,
       inputSchema: {
         batch: batchInput,

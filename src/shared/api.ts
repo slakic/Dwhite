@@ -34,6 +34,9 @@ export const updateStickyInput = z
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
+export const MAX_COMMENT_LENGTH = 2000;
+export const closingComment = z.string().trim().min(1, "A closing comment is required").max(MAX_COMMENT_LENGTH);
+export const completeStickyInput = z.object({ comment: closingComment });
 export const addSourceInput = z.object({
   url: z.url({ protocol: /^https?$/ }),
   title: z.string().trim().max(MAX_SOURCE_TITLE_LENGTH).optional(),

@@ -57,7 +57,7 @@ Dev data goes to `./data/dwhite.db` (git-ignored).
 - Drag to rearrange. Crossing into another quadrant changes urgency/importance (scores 4–5 count as high).
 - Double-click a sticky to edit its summary; hover and click × to delete (asks first).
 - Click a sticky to open its details: scores, deadline, project, Markdown details, source links and history.
-- Hover and click ✓ (or "Mark done" in the panel) to complete a sticky; Undo appears briefly.
+- Hover and click ✓ (or "Mark done" in the panel) to complete a sticky. A closing comment is required and is kept in the sticky's history; Undo appears briefly.
 - **Timeline** shows each sticky as a bar from when it was created to when it was done. Choose how far back to look, show or hide archived (and merged) stickies, and group by quadrant or project. A thin line marks time a reopened sticky was closed; day counts leave it out.
 - **Archive** lists done stickies with full-text search and project/date filters; open one to reopen it.
 
@@ -95,7 +95,7 @@ Tools:
 - `save_daily_review` stores the evening summary (it doesn't change the board).
 - Prompts: `scan`, `add_info`, `review_today`, `end_of_day`.
 
-Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest where it belongs: …"*. Review proposals either in the chat ("apply 1 and 3") or in Dwhite's **Inbox** (header button with a count; it opens by itself when something is waiting). Hover or select a proposal to see it on the board: a dashed ghost where a new or moved sticky will land, a blue outline on stickies it changes. Accept, Edit (then "Save & accept") or Reject each one; "Accept all" skips questions, warnings and stickies that changed since they were proposed.
+Try: *"What's in my Do quadrant in Dwhite?"* or *"Add this to Dwhite and suggest where it belongs: …"*. Review proposals either in the chat ("apply 1 and 3") or in Dwhite's **Inbox** (header button with a count; it opens by itself when something is waiting). Hover or select a proposal to see it on the board: a dashed ghost where a new or moved sticky will land, a blue outline on stickies it changes. Accept, Edit (then "Save & accept") or Reject each one; A "Done?" proposal has a closing comment you can rewrite before accepting. "Accept all" skips questions, "Done?" proposals, warnings and stickies that changed since they were proposed.
 
 Duplicates: every proposed source gets a normalized key (Slack: channel + thread root, so replies match their thread; YouTrack issue id; Gmail thread id; tl;dv meeting + item text). A key can belong to only one sticky; Claude is told to check `find_by_source` and `search_stickies` first, and Dwhite flags or blocks anything that slips through.
 

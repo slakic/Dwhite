@@ -42,7 +42,7 @@ function populated(path?: string): Db {
   const s = createScoredSticky(db, U, { summary: "Ship the release", urgency: 5, importance: 5 }, { origin: "manual" });
   addSource(db, U, s.id, { url: "https://example.slack.com/archives/C1/p1700000000000100", title: "Release thread" });
   const done = createScoredSticky(db, U, { summary: "Old archived thing", urgency: 2, importance: 2 }, { origin: "manual" });
-  completeSticky(db, U, done.id);
+  completeSticky(db, U, done.id, "Finished");
   submitProposals(db, U, { sourcesScanned: [{ source: "slack", to: "2026-11-01T00:00:00.000Z", status: "ok" }] }, [
     { kind: "question", question: "Who owns the release?", stickyId: s.id },
   ]);

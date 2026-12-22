@@ -116,7 +116,33 @@ test("review proposals from Claude: preview, accept, edit, stale, answer", async
   );
 });
 
-test("accept all skips what needs review; reject all clears a batch", async ({ page }) => {
+test("accepting a done proposal records an editable closing comment", async ({ page, request }) => {
+  const target = (await (
+    await request.post("/api/stickies", { data: { summary: "Close from the inbox", x: 300, y: 800 } })
+  ).json()) as Sticky;
+  await withMcp((call) =>
+    call("submit_proposals", {
+      batch: { scopeNote: "Done batch" },
+      proposals: [{ kind: "complete", stickyId: target.id, rationale: "The issue was closed" }],
+    }),
+  );
+  await page.goto("/");
+  const done = card(page, "Close from the inbox");
+  const comment = done.getByLabel("Closing comment");
+  await expect(comment).toHaveValue("The issue was closed");
+  await comment.fill("");
+  await expect(done.getByRole("button", { name: "Accept" })).toBeDisabled();
+  await comment.fill("Shipped on Friday");
+  await done.getByRole("button", { name: "Accept" }).click();
+  await expect(done).toHaveCount(0);
+  const detail = (await (await request.get(`/api/stickies/${target.id}`)).json()) as { activity: Array<{ type: string; data: unknown }> };
+  expect(detail.activity.find((a) => a.type === "completed")?.data).toEqual({ comment: "Shipped on Friday" });
+});
+
+test("accept all skips what needs review; reject all clears a batch", async ({ page, request }) => {
+  const maybeDone = (await (
+    await request.post("/api/stickies", { data: { summary: "Bulk maybe done", x: 600, y: 800 } })
+  ).json()) as Sticky;
   await withMcp(async (call) => {
     await call("submit_proposals", {
       batch: { scopeNote: "Bulk accept batch" },
@@ -124,6 +150,7 @@ test("accept all skips what needs review; reject all clears a batch", async ({ p
         { kind: "create", summary: "Bulk one", urgency: 2, importance: 2, rationale: "r", sources: [] },
         { kind: "create", summary: "Bulk two", urgency: 2, importance: 5, rationale: "r", sources: [] },
         { kind: "question", question: "Bulk question?" },
+        { kind: "complete", stickyId: maybeDone.id, rationale: "Looks closed" },
       ],
     });
     await call("submit_proposals", {
@@ -138,9 +165,10 @@ test("accept all skips what needs review; reject all clears a batch", async ({ p
   await page.goto("/");
   const acceptBatch = page.getByRole("region", { name: /Batch/ }).filter({ hasText: "Bulk accept batch" });
   await acceptBatch.getByRole("button", { name: "Accept all" }).click();
-  await expect(page.getByRole("status", { name: "Inbox notice" })).toHaveText(/Accepted 2, 1 needs your review/);
+  await expect(page.getByRole("status", { name: "Inbox notice" })).toHaveText(/Accepted 2, 2 need your review/);
   await expect(page.getByTestId("sticky").filter({ hasText: "Bulk one" })).toBeVisible();
   await expect(card(page, "Bulk question?")).toBeVisible();
+  await expect(card(page, "Bulk maybe done")).toBeVisible();
 
   page.once("dialog", (d) => void d.accept());
   const rejectBatch = page.getByRole("region", { name: /Batch/ }).filter({ hasText: "Bulk reject batch" });
