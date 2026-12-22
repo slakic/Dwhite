@@ -29,6 +29,7 @@ import {
   updateProfileInput,
   resetInput,
   setupInput,
+  timelineQuery,
   type ResetResultDto,
   scanPromptQuery,
   setFocusInput,
@@ -39,6 +40,7 @@ import { acceptProposal, listProposals, pendingCount, rejectProposal } from "../
 import { acceptInput, rejectInput } from "../shared/proposals.js";
 import { buildEndOfDayPrompt, buildReviewTodayPrompt, buildScanPrompt } from "../domain/prompts.js";
 import { getToday, listDailyReviews, setFocus } from "../domain/today.js";
+import { getTimeline } from "../domain/timeline.js";
 import { getChangeVersion } from "../domain/changes.js";
 import { completeSetup, normalizeResetParts, resetInstance } from "../domain/instance.js";
 
@@ -204,7 +206,9 @@ export function createApp(db: Db, options: AppOptions = {}) {
 
   app.get("/api/archive", (c) => c.json(searchArchive(db, currentUserId(), parseQuery(c, archiveQuery))));
 
-  app.get("/api/stickies/:id", (c) => c.json(getStickyDetail(db, currentUserId(), parseId(c))));
+  app.get("/api/timeline", (c) => c.json(getTimeline(db, currentUserId(), parseQuery(c, timelineQuery).from)));
+
+  app.get("/api/stickies/:id", (c) => c.json(getStickyDetail(db, currentUserId(), parseId(c), { includeMerged: true })));
 
   app.post("/api/stickies/:id/complete", (c) => c.json(completeSticky(db, currentUserId(), parseId(c))));
 

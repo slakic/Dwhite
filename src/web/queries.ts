@@ -6,6 +6,7 @@ export const keys = {
   board: ["board"] as const,
   detail: (id: number) => ["sticky", id] as const,
   archive: ["archive"] as const,
+  timeline: ["timeline"] as const,
   projects: ["projects"] as const,
   profile: ["profile"] as const,
   proposals: ["proposals"] as const,
@@ -21,6 +22,7 @@ export function useRefreshAll() {
     (id?: number) => {
       void qc.invalidateQueries({ queryKey: keys.board });
       void qc.invalidateQueries({ queryKey: keys.archive });
+      void qc.invalidateQueries({ queryKey: keys.timeline });
       void qc.invalidateQueries({ queryKey: keys.projects });
       void qc.invalidateQueries({ queryKey: keys.proposals });
       void qc.invalidateQueries({ queryKey: keys.today });
@@ -51,7 +53,7 @@ export function useLiveUpdates(): { pending: number; loaded: boolean; appVersion
   useEffect(() => {
     if (!version) return;
     if (lastVersion.current !== null && lastVersion.current !== version) {
-      for (const queryKey of [keys.board, keys.today, keys.archive, keys.projects, keys.proposals, keys.reviews, keys.profile, ["sticky"]]) {
+      for (const queryKey of [keys.board, keys.today, keys.archive, keys.timeline, keys.projects, keys.proposals, keys.reviews, keys.profile, ["sticky"]]) {
         void qc.invalidateQueries({ queryKey });
       }
     }

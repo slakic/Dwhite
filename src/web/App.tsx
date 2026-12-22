@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { ReactFlowProvider } from "@xyflow/react";
 import { Board } from "./canvas/Board";
 import { ArchiveView } from "./archive/ArchiveView";
+import { TimelineView } from "./timeline/TimelineView";
 import { AboutView, useReportTimeZone } from "./about/AboutView";
 import { DetailPanel } from "./panels/DetailPanel";
 import { InboxPanel } from "./inbox/InboxPanel";
@@ -24,9 +25,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
 
-type View = "board" | "archive" | "reviews" | "about" | "guide";
+type View = "board" | "timeline" | "archive" | "reviews" | "about" | "guide";
 
-const VIEW_LABELS: Record<View, string> = { board: "Board", archive: "Archive", reviews: "Reviews", about: "About me", guide: "Guide" };
+const VIEW_LABELS: Record<View, string> = { board: "Board", timeline: "Timeline", archive: "Archive", reviews: "Reviews", about: "About me", guide: "Guide" };
 
 export function App() {
   return (
@@ -104,7 +105,7 @@ function Shell() {
       <header className="flex items-center gap-4 px-4 h-11 bg-white border-b border-stone-300 shrink-0">
         <h1 className="font-semibold">Dwhite</h1>
         <nav className="flex gap-1" aria-label="Views">
-          {(["board", "archive", "reviews", "about", "guide"] as const).map((v) => (
+          {(["board", "timeline", "archive", "reviews", "about", "guide"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -167,6 +168,7 @@ function Shell() {
             </div>
           )}
           {view === "reviews" && <ReviewsView />}
+          {view === "timeline" && <TimelineView threshold={threshold} selectedId={selectedId} onSelect={setSelectedId} />}
           {view === "archive" && <ArchiveView selectedId={selectedId} onSelect={setSelectedId} />}
           {view === "about" && <AboutView />}
           {view === "guide" && <GuideView />}

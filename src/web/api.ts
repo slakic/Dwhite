@@ -8,6 +8,7 @@ import type {
   SourceDto,
   StickyDetailDto,
   StickyDto,
+  TimelineItemDto,
   UpdateProfileInput,
   ResetPart,
   ResetResultDto,
@@ -65,6 +66,8 @@ export const api = {
     const qs = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])));
     return request<ArchiveItemDto[]>("GET", `/api/archive?${qs}`);
   },
+  timeline: (from?: string) =>
+    request<TimelineItemDto[]>("GET", `/api/timeline${from ? `?${new URLSearchParams({ from })}` : ""}`),
   create: (summary: string, x: number, y: number, details?: string) =>
     request<StickyDto>("POST", "/api/stickies", { summary, details, x, y }),
   move: (id: number, x: number, y: number) =>

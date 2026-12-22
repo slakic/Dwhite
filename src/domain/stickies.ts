@@ -147,8 +147,9 @@ export function listSources(db: Queryable, stickyId: number): SourceDto[] {
     .all();
 }
 
-export function getStickyDetail(db: Queryable, userId: number, id: number): StickyDetailDto {
-  const row = findSticky(db, userId, id, ["open", "done"]);
+/** Merged stickies are only found with `includeMerged` (the timeline shows them; Claude's tools don't). */
+export function getStickyDetail(db: Queryable, userId: number, id: number, opts: { includeMerged?: boolean } = {}): StickyDetailDto {
+  const row = findSticky(db, userId, id, opts.includeMerged ? ["open", "done", "merged"] : ["open", "done"]);
   const history = db
     .select({ id: activity.id, type: activity.type, data: activity.data, origin: activity.origin, at: activity.at })
     .from(activity)

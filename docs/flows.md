@@ -57,6 +57,7 @@ Stale proposals: if the target sticky changed or was completed after a proposal 
 1. Click the check on a sticky (or **Mark done** in its panel). It fades out; the log records `completed`.
 2. Open **Archive** → search box (full text) + filters (completed between, project).
 3. Open an archived item to read it; **Reopen** puts it back on the canvas at its last position.
+4. Open **Timeline** to see how long stickies took: one bar per sticky from created to done, with a gap where it was closed and reopened. Range, show archived, group by quadrant or project. It shows progression only, so deadlines are left out.
 
 ## 6. Morning priority review
 

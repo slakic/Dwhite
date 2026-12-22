@@ -58,6 +58,7 @@ Dev data goes to `./data/dwhite.db` (git-ignored).
 - Double-click a sticky to edit its summary; hover and click × to delete (asks first).
 - Click a sticky to open its details: scores, deadline, project, Markdown details, source links and history.
 - Hover and click ✓ (or "Mark done" in the panel) to complete a sticky; Undo appears briefly.
+- **Timeline** shows each sticky as a bar from when it was created to when it was done. Choose how far back to look, show or hide archived (and merged) stickies, and group by quadrant or project. A thin line marks time a reopened sticky was closed; day counts leave it out.
 - **Archive** lists done stickies with full-text search and project/date filters; open one to reopen it.
 
 ## Connect Claude Desktop (MCP)

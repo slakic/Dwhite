@@ -106,6 +106,7 @@ The summary is split into two labeled parts:
 | F12 | "What's new" button that copies a ready-made scan prompt (with the per-source last-scan times) to the clipboard for pasting into Claude Desktop. |
 | F13 | Daily review: activity log for a date range; saving a day summary; focus proposals for tomorrow. |
 | F14 | Every change (manual or via proposal) is written to an activity log with timestamp and origin (manual / proposal). |
+| F15 | Timeline: each sticky as a bar from created to done or merged (open ones run to today), for a chosen range, with or without archived ones, grouped by quadrant or project. |
 
 ## 6. Boundaries (what Dwhite will not do)
 

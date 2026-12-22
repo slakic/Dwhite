@@ -47,6 +47,11 @@ export const archiveQuery = z.object({
   to: z.iso.datetime().optional(),
 });
 
+export const timelineQuery = z.object({
+  /** Leave out stickies closed before this instant. */
+  from: z.iso.datetime().optional(),
+});
+
 export const MAX_ABOUT_ME_LENGTH = 10_000;
 /** Tools a scan can cover. Which ones are actually connected is decided in Claude, not Dwhite. */
 export const SCAN_TARGETS = ["slack", "tldv", "youtrack", "gmail", "gcal"] as const;
@@ -159,6 +164,24 @@ export interface ArchiveItemDto {
   sticky: StickyDto;
   /** Search hit excerpt with matches wrapped in [[ ]], or null without a query. */
   snippet: string | null;
+}
+
+/** A stretch of time a sticky was open; `to` is null while it still is. */
+export interface OpenPeriod {
+  from: string;
+  to: string | null;
+}
+
+export interface TimelineItemDto {
+  id: number;
+  summary: string;
+  project: string | null;
+  urgency: number;
+  importance: number;
+  status: StickyDto["status"];
+  mergedIntoId: number | null;
+  /** Oldest first, never empty. More than one when the sticky was done and reopened. */
+  openPeriods: OpenPeriod[];
 }
 
 export interface ApiError {

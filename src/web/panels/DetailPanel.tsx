@@ -87,7 +87,8 @@ export function DetailPanel({ id, threshold, onClose, onCompleted }: Props) {
           />
         )}
       </div>
-      {detail.data && (
+      {/* A merged sticky lives on in another one: there is nothing to do with it here. */}
+      {detail.data && detail.data.sticky.status !== "merged" && (
         <div className="flex items-center gap-2 px-4 py-3 border-t border-stone-200 shrink-0">
           {detail.data.sticky.status === "open" ? (
             <>
@@ -371,38 +372,42 @@ function Sources({
           </li>
         ))}
       </ul>
-      <form
-        className="flex flex-col gap-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (url.trim()) add.mutate();
-        }}
-      >
-        <div className="flex gap-1">
-          <input
-            aria-label="Link URL"
-            type="url"
-            required
-            placeholder="https://…"
-            className="flex-1 min-w-0 rounded border border-stone-300 px-2 py-1 text-sm"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <button type="submit" className="rounded border border-stone-300 px-3 py-1 text-sm hover:bg-stone-100" disabled={add.isPending}>
-            Add
-          </button>
-        </div>
-        {url && (
-          <input
-            aria-label="Link title"
-            placeholder="Title (optional)"
-            className="rounded border border-stone-300 px-2 py-1 text-sm"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        )}
-      </form>
-      {readOnly && <p className="text-xs text-stone-400 mt-1">Links can still be added to done stickies.</p>}
+      {detail.sticky.status !== "merged" && (
+        <>
+          <form
+            className="flex flex-col gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (url.trim()) add.mutate();
+            }}
+          >
+            <div className="flex gap-1">
+              <input
+                aria-label="Link URL"
+                type="url"
+                required
+                placeholder="https://…"
+                className="flex-1 min-w-0 rounded border border-stone-300 px-2 py-1 text-sm"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+              <button type="submit" className="rounded border border-stone-300 px-3 py-1 text-sm hover:bg-stone-100" disabled={add.isPending}>
+                Add
+              </button>
+            </div>
+            {url && (
+              <input
+                aria-label="Link title"
+                placeholder="Title (optional)"
+                className="rounded border border-stone-300 px-2 py-1 text-sm"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            )}
+          </form>
+          {readOnly && <p className="text-xs text-stone-400 mt-1">Links can still be added to done stickies.</p>}
+        </>
+      )}
     </Field>
   );
 }
